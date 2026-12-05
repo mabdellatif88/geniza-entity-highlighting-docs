@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagging potential entities in PGP text</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a design document of record, edited to be scanned; decision first
+   IDEA a journal article: one reading column, wide figures, notes in the margin
+   PICTURE the data flow from offline NER to a highlighted page, with the new save-time realignment loop in the accent
+   COLOUR white ground, ink #14110f, ultramarine #1d2bd8 for what this PR adds, cool grey rules; night #0d0e18
+   TYPE Spectral 500 for headings + Inter for text, tables and labels
+   LAYOUT laptop: title and decision across the top, diagram full width beneath, then one column with figures breaking wide; phone: stacked, tables scroll or stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e9e8f2);--muted:light-dark(#5b5d6b,#a3a5b8);--rule:light-dark(#dcdde4,#2a2c3d);--accent:light-dark(#1d2bd8,#8d97ff);--tint:light-dark(#f2f3fd,#161937);--warn:light-dark(#9a3412,#fdba74);--ok:light-dark(#166534,#86efac)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,16px)}
+.col{max-width:760px}
+header{padding:clamp(28px,5vw,64px) 0 12px}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,50px);max-width:900px}
+h2{font-size:clamp(25px,3vw,31px);margin:56px 0 14px;padding-top:22px;border-top:1px solid var(--rule)}
+h3{font-size:20px;margin:30px 0 8px}
+p{margin:0 0 14px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:10px 28px;margin:22px 0 0;padding:14px 0;border-block:1px solid var(--rule);font-size:14px}
+.meta dt{color:var(--muted);font-size:13px}
+.meta dd{margin:0;font-weight:500}
+.decision{font-size:18px;line-height:1.55;max-width:900px;margin:22px 0 0}
+.decision strong{color:var(--accent);font-weight:600}
+nav.scroll{display:flex;gap:6px 18px;white-space:nowrap;padding:12px 0;border-bottom:1px solid var(--rule);font-size:14px;margin-top:26px;background:var(--bg)}
+nav a{color:var(--muted);text-decoration:none;flex:none}
+nav a:hover,nav a:focus-visible{color:var(--accent)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+.scroll{overflow-x:auto}
+figure{margin:28px 0}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:760px}
+.flow svg{width:100%;height:auto;display:block;color:var(--ink)}
+.flow{overflow-x:auto}
+.flow svg{min-width:720px}
+.uml svg{min-width:860px}
+.chart svg{min-width:900px}
+h3.col{margin-top:30px}
+svg text{font:13px Inter,system-ui,sans-serif;fill:currentColor}
+svg .acc{color:var(--accent)}
+svg .sub{fill:var(--muted);font-size:12px}
+a{color:var(--accent)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--tint);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--tint);padding:12px 14px;border-radius:4px;overflow-x:auto;font-size:13.5px;line-height:1.5;margin:0 0 16px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 18px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--muted);border-bottom:1px solid var(--ink);padding:6px 10px 6px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:8px 10px 8px 0;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.chosen td{background:var(--tint)}
+tr.chosen td:first-child{box-shadow:inset 3px 0 0 var(--accent);padding-left:10px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px;white-space:nowrap}
+.tag.open{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.tag.done{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.tag.high{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.tag.med{background:color-mix(in srgb,var(--warn) 10%,transparent);color:var(--warn)}
+.tag.low{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
+.tag.new{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:0;margin:20px 0 8px;border-top:3px solid var(--rule)}
+.step{padding:12px 16px 4px 0;position:relative}
+.step::before{content:"";position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--muted)}
+.step.now::before{border-color:var(--accent);background:var(--accent)}
+.step b{display:block;font-family:Spectral,Georgia,serif;font-size:18px;font-weight:500}
+.step .when{font-size:13px;color:var(--muted)}
+.step p{font-size:14.5px;margin:6px 0 0}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 14px;margin:18px 0;font-size:15px}
+.note.warn{border-color:var(--warn)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:8px 36px}
+ul,ol{padding-left:1.25em;margin:0 0 14px}
+li{margin:3px 0}
+footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font-size:13px;color:var(--muted)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12px;white-space:normal}.stack td:empty{display:none}tr.chosen td:first-child{box-shadow:none;padding-left:7.5em}tr.chosen{box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}}
+.site{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;padding:14px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:14px;background:var(--bg)}
+.site a{color:var(--ink);text-decoration:none;padding:4px 0;border-bottom:2px solid transparent}
+.site a:hover,.site a:focus-visible{color:var(--accent)}
+.site a[aria-current=page]{border-bottom-color:var(--accent);font-weight:600}
+.site .home{font-family:Spectral,Georgia,serif;font-size:18px;font-weight:600;margin-right:auto}
+.pager{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin:48px 0 0}
+.pager a{display:block;border:1px solid var(--rule);border-radius:4px;padding:12px 14px;text-decoration:none;color:var(--ink)}
+.pager a:hover,.pager a:focus-visible{border-color:var(--accent)}
+.pager span{display:block;font-size:13px;color:var(--muted)}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html" aria-current="page">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a></nav>
+<div class="wrap">
+<header>
+<h1>Tagging potential entities in PGP text</h1>
+<p class="decision">Store only the entity spans (<code>ner_tags</code>: tag, start, end) beside the live text, draw highlights from them when the page is rendered, and <strong>move the spans with their text whenever the text is saved</strong>. No second copy of any text is kept. Highlights show only to logged-in users.</p>
+<dl class="meta">
+<div><dt>Status</dt><dd>Approved</dd></div>
+<div><dt>Pull request</dt><dd><a href="https://github.com/Princeton-CDH/geniza/pull/2044">#2044</a></dd></div>
+<div><dt>Child docs</dt><dd>1. <a href="reconstruction.html">Reconstructing highlighted text</a><br>2. <a href="catchup.html">Playing catchup: updating highlights when plain text is edited</a></dd></div>
+<div><dt>Author</dt><dd>@mabdellatif88</dd></div>
+<div><dt>Reviewer</dt><dd>@blms</dd></div>
+<div><dt>Last updated</dt><dd>5 December 2026</dd></div>
+</dl>
+</header>
+
+<figure class="flow">
+<svg viewBox="0 0 1120 330" role="img" aria-label="NER runs offline and produces a CSV; management commands validate it and write ner_tags to the database; pages overlay the tags to draw highlights; when editors save text, save() realigns the tags to the new text.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+</defs>
+<g fill="none" stroke="currentColor" stroke-width="1.4">
+<rect x="10" y="40" width="190" height="96" rx="6" stroke-dasharray="5 4"/>
+<rect x="290" y="40" width="200" height="96" rx="6"/>
+<rect x="580" y="40" width="210" height="96" rx="6" stroke-width="2.2"/>
+<rect x="880" y="40" width="230" height="96" rx="6"/>
+<rect class="acc" x="580" y="214" width="210" height="96" rx="6" stroke="currentColor" stroke-width="2.2"/>
+<rect x="880" y="214" width="230" height="96" rx="6"/>
+<line x1="200" y1="88" x2="286" y2="88" marker-end="url(#ar)"/>
+<line x1="490" y1="88" x2="576" y2="88" marker-end="url(#ar)"/>
+<line x1="790" y1="88" x2="876" y2="88" marker-end="url(#ar)"/>
+<g class="acc" stroke="currentColor"><line x1="880" y1="262" x2="794" y2="262" marker-end="url(#ar)"/><line x1="685" y1="214" x2="685" y2="140" marker-end="url(#ar)"/></g>
+</g>
+<text x="105" y="26" text-anchor="middle" class="sub">outside this repository</text>
+<text x="105" y="76" text-anchor="middle" font-weight="600">Offline NER</text>
+<text x="105" y="98" text-anchor="middle" class="sub">BIO tags to inline XML</text>
+<text x="105" y="116" text-anchor="middle" class="sub">geniza_ner scripts</text>
+<text x="243" y="80" text-anchor="middle" class="sub">CSV</text>
+<text x="390" y="76" text-anchor="middle" font-weight="600">Ingest commands</text>
+<text x="390" y="98" text-anchor="middle" class="sub">validate, convert offsets</text>
+<text x="390" y="116" text-anchor="middle" class="sub">--dry-run, all or nothing</text>
+<text x="533" y="80" text-anchor="middle" class="sub">writes</text>
+<text x="685" y="76" text-anchor="middle" font-weight="600">ner_tags (JSON)</text>
+<text x="685" y="98" text-anchor="middle" class="sub">Document.ner_tags</text>
+<text x="685" y="116" text-anchor="middle" class="sub">Annotation.ner_tags</text>
+<text x="833" y="80" text-anchor="middle" class="sub">overlay</text>
+<text x="995" y="76" text-anchor="middle" font-weight="600">Rendered page</text>
+<text x="995" y="98" text-anchor="middle" class="sub">&lt;mark class="entity-per"&gt;</text>
+<text x="995" y="116" text-anchor="middle" class="sub">logged-in users only</text>
+<g class="acc"><text x="685" y="250" text-anchor="middle" font-weight="600" fill="currentColor">save() realigns tags</text>
+<text x="685" y="272" text-anchor="middle" fill="currentColor" font-size="12">diff old text vs new text</text>
+<text x="685" y="290" text-anchor="middle" fill="currentColor" font-size="12">geniza/corpus/ner.py</text>
+<text x="700" y="182" fill="currentColor" font-size="12">updates offsets</text>
+<text x="837" y="254" text-anchor="middle" fill="currentColor" font-size="12">edit</text></g>
+<text x="995" y="250" text-anchor="middle" font-weight="600">Editors change text</text>
+<text x="995" y="272" text-anchor="middle" class="sub">admin description form</text>
+<text x="995" y="290" text-anchor="middle" class="sub">transcription editor, commands</text>
+</svg>
+<figcaption>The whole design on one line. Entity spans are produced offline and loaded by management commands; pages draw highlights from the spans at render time. The blue loop is what keeps highlights on the right words after an edit.</figcaption>
+</figure>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#background">Background</a><a href="#goals">Goals</a><a href="#history">How we got here</a><a href="#data">Data model</a><a href="#render">Rendering</a><a href="#sync">Keeping tags in sync</a><a href="#ingest">Ingest</a><a href="#alternatives">Alternatives</a><a href="#testing">Testing</a><a href="#rollout">Rollout</a><a href="#risks">Risks</a><a href="#security">Security</a><a href="#appendix">Appendix</a>
+</nav>
+
+<div class="col">
+<h2 id="background">Scholars want to see where people and places are named</h2>
+<p>The Princeton Geniza Project has two kinds of text that name people and places:</p>
+<ul>
+<li><b>English document descriptions</b>, stored in <code>Document.description_en</code> and edited in the Django admin.</li>
+<li><b>Arabic transcriptions</b>, stored as W3C annotations in <code>Annotation.content</code> (JSONB). They are edited in the tahqiq transcription editor, which posts to the annotations API (<code>AnnotationList</code> and <code>AnnotationDetail</code>).</li>
+</ul>
+<p>A named entity recognition (NER) model, run outside this codebase, tags people (PER), places (LOC), organisations (ORG) and other terms (MISC) in both kinds of text. The PGL team asked for people and places to be highlighted for logged-in users, to help them find new people and places faster. The highlights are a visual cue for now; the model can mislabel things, much as OCR and HTR can.</p>
+
+<h2 id="goals">Goals and non-goals</h2>
+<div class="two">
+<div>
+<h3>Goals</h3>
+<ul>
+<li>Highlight PER and LOC entities in English descriptions and Arabic transcriptions, for logged-in users only.</li>
+<li>Always show the current text. A highlight may disappear after an edit, but the text must never be stale.</li>
+<li>Keep highlights on the right words when the text is edited.</li>
+<li>Load NER output with management commands, not SQL dumps.</li>
+<li>Let users turn highlighting off.</li>
+</ul>
+</div>
+<div>
+<h3>Non-goals</h3>
+<ul>
+<li>Model accuracy. Mislabels such as "Fustat" tagged PER are out of scope, as agreed in review.</li>
+<li>Real-time NER. The model is run offline from time to time and its output is loaded.</li>
+<li>Linking entities to the site's person and place records (a possible next step).</li>
+<li>Showing highlights to the public.</li>
+</ul>
+</div>
+</div>
+
+<h2 id="history">Review shaped the design: no parallel text, then no drift</h2>
+<div class="steps">
+<div class="step"><span class="when">23 Nov</span><b>Parallel marked copies</b><p>New columns <code>marked_description</code> and <code>marked_content</code> held a full copy of each text with entity tags in it.</p></div>
+<div class="step"><span class="when">25 Nov review</span><b>Copies go stale</b><p>Edited descriptions showed logged-in users an old copy (PGPID 31950). NER had also changed the text: added line breaks, punctuation in highlights, "by" rewritten as "b." (PGPID 3119). Suggestion: store only the entities.</p></div>
+<div class="step"><span class="when">2 Dec</span><b>Offsets only</b><p><code>Document.ner_tags</code> stores spans; the copied column is removed. Commands replace the SQL dump.</p></div>
+<div class="step"><span class="when">3 Dec review</span><b>Offsets drift</b><p>Text changed after NER ran, so every highlight was shifted (PGPID 4182: 3 characters shorter, all highlights 3 characters off). Suggestion: W3C TextQuoteSelector.</p></div>
+<div class="step now"><span class="when">3–4 Dec</span><b>Offsets that follow edits</b><p>Saving a description or annotation realigns its spans. Annotations get <code>ner_tags</code> too, and <code>marked_content</code> is dropped.</p></div>
+</div>
+
+<h2 id="data">Both models store a list of spans in a nullable JSON field</h2>
+<pre><code>[{"tag": "PER", "start": 217, "end": 228},
+ {"tag": "LOC", "start": 545, "end": 550}]</code></pre>
+<p>Offsets count Unicode code points, as Python does, and <code>end</code> is exclusive. <code>null</code> means NER has not been run; <code>[]</code> means it ran and found nothing.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Field</th><th>Offsets count characters in</th><th>Migration</th></tr></thead>
+<tbody>
+<tr><td><code>Document.ner_tags</code></td><td><code>description_en</code>, after <code>save()</code> normalises non-breaking spaces</td><td>corpus <code>0054_document_ner_tags</code>, a squash of 0054–0056</td></tr>
+<tr><td><code>Annotation.ner_tags</code></td><td><code>Annotation.content_json</code>: <code>json.dumps(content, ensure_ascii=False, sort_keys=True)</code></td><td>annotations <code>0008</code>; <code>0007</code> and <code>0009</code> add and remove <code>marked_content</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><b>Why annotation offsets point into JSON text.</b> NER ran over each annotation's whole JSON, and some entities fall in labels as well as in the transcription. Pointing into a fixed serialisation of <code>content</code> lets the page rebuild the tagged JSON exactly and reuse one parser for it.</p>
+<p><b>Why the keys are sorted.</b> Postgres JSONB returns keys in its own order, and the editor posts them in another. Without sorting, saving unchanged content would move every offset.</p>
+<p class="note">Updates go through <code>QuerySet.update()</code>, so ingesting or removing tags changes neither <code>last_modified</code> nor <code>modified</code>. Tags are not indexed in Solr, so nothing needs reindexing.</p>
+
+<h2 id="render">Highlights are drawn from the spans at render time</h2>
+<p>This section summarises the steps. The separate design doc <a href="reconstruction.html">Reconstructing highlighted text</a> covers them in detail, with class and sequence diagrams, pseudo code, worked examples and edge cases.</p>
+<h3>Descriptions</h3>
+<ol>
+<li><code>Document.merged_ner_tags</code> keeps only PER and LOC spans, drops invalid or overlapping offsets, and merges two PER spans separated only by <code>b.</code> or <code>bt.</code> into one, so that "Yosef b. Kulayb" is one name. Stored tags are not changed.</li>
+<li><code>marked_description_html</code> wraps each span in <code>&lt;mark class="entity-per"&gt;</code> or <code>entity-loc</code>. Where a span contains inline HTML such as <code>&lt;em&gt;</code>, only the text around the tags is marked, so the HTML stays well formed.</li>
+<li><code>get_description_translations(marked=…)</code> swaps in the marked English description for the document detail view.</li>
+</ol>
+<h3>Transcriptions</h3>
+<ol>
+<li><code>overlay_ner_tags()</code> inserts <code>&lt;PER&gt;…&lt;/PER&gt;</code> into <code>content_json</code>, giving <code>Annotation.ner_marked_content</code>. It skips tags with invalid offsets, overlaps, or tag names that are not <code>[A-Z]+</code>.</li>
+<li><code>marked_content_html()</code> parses that JSON and takes <code>body[0].value</code>. It swaps entity tags for private-use sentinel characters so they are not mistaken for HTML, then turns PER and LOC into <code>&lt;mark&gt;</code> elements. Each mark is closed and reopened around HTML tags such as <code>&lt;/li&gt;&lt;li&gt;</code>; ORG and MISC are dropped and their text kept.</li>
+<li><code>marked_body_content</code> uses the result only if it parses and its text, without whitespace, matches the current transcription. Otherwise it shows the plain transcription.</li>
+<li><code>Footnote.marked_content_html</code> groups the result by canvas for the transcription panel template.</li>
+</ol>
+<h3>Who sees them</h3>
+<p><code>highlight_entities_enabled(request)</code> is true for logged-in users unless they have turned highlighting off. It reaches templates through a context processor. The switch is currently a "named entity highlighting" list filter in the document admin that sets a session key. The document detail view skips <code>last_modified</code> for logged-in users so a cached page never hides a change to the switch. Colours are CSS variables for light and dark themes.</p>
+
+<h2 id="sync">Saving text realigns its spans, so highlights survive edits</h2>
+<p>Both <code>Document.save()</code> and <code>Annotation.save()</code> read the stored text and tags from the database, and diff the stored text against the new text with <code>realign_tags()</code> in <code>geniza/corpus/ner.py</code>. They compare with the database because the stored tags refer to the stored text, and because in-place edits to JSON can't be detected from the instance.</p>
+<ol>
+<li>Split both texts into words, runs of whitespace and single punctuation marks.</li>
+<li>Match the unchanged start and end, then align the middle with <code>difflib.SequenceMatcher</code>, treating whitespace as junk.</li>
+<li>Where the same number of words was replaced, pair them as corrections if they are at least 50% similar (Halfon to Ḥalfon).</li>
+<li>Move each tag to cover what remains of its entity, including corrected words and text inserted inside it. Drop it if less than 40% of its letters and digits remain, or if it grows past twice its length plus 20 characters.</li>
+<li>If alignment loses an entity, look for its exact text between the neighbouring tags and keep it if it occurs once.</li>
+</ol>
+<p>The hook does nothing when the text is unchanged, when tags are set in the same save (fresh NER output wins), or when <code>update_fields</code> leaves out the text. When it changes tags it adds <code>ner_tags</code> to <code>update_fields</code>, and clears the cached highlighting.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Edited through</th><th>Covered</th></tr></thead>
+<tbody>
+<tr><td>Admin description form</td><td><span class="tag done">yes</span> tested by posting the admin form</td></tr>
+<tr><td>Document merge (descriptions combined)</td><td><span class="tag done">yes</span> merge saves the document</td></tr>
+<tr><td>Transcription editor (annotations API)</td><td><span class="tag done">yes</span> tested through <code>AnnotationDetail</code></td></tr>
+<tr><td><code>googledoc_to_annotation</code>, <code>escr_alto_to_annotation</code>, <code>add_translation</code></td><td><span class="tag done">yes</span> all call <code>save()</code></td></tr>
+<tr><td><code>QuerySet.update()</code>, raw SQL, data migrations</td><td><span class="tag open">no</span> bypass <code>save()</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3>Measured on local data, without saving</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>Simulation</th><th class="n">Records</th><th class="n">Tags</th><th class="n">Lost</th><th class="n">Wrong span</th><th class="n">Slowest</th></tr></thead>
+<tbody>
+<tr><td>Descriptions: 3 insertions between entities</td><td class="n">3,000</td><td class="n">18,791</td><td class="n">6</td><td class="n">9</td><td class="n">0.05 s</td></tr>
+<tr><td>Transcriptions: 2 Arabic words inserted anywhere</td><td class="n">400</td><td class="n">2,169</td><td class="n">0</td><td class="n">47*</td><td class="n">0.05 s</td></tr>
+</tbody>
+</table>
+</div>
+<p style="font-size:14px;color:var(--muted)">* All 47 grew because the inserted words landed inside the entity, which is the intended behaviour. The few description losses were where an insertion repeated a nearby name.</p>
+<p class="note warn">Realignment can't repair drift that happened before it existed. Descriptions edited between the NER run and ingest (such as PGPID 4182) need NER run again on their current text.</p>
+
+<h2 id="ingest">Commands load NER output: atomic, with dry runs and per-row reports</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Command</th><th>Input</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>ingest_engdocdesc_ner_tags</code></td><td>CSV: <code>PGPID</code>, <code>db_ner_spans</code></td><td>Replaces tags per document. Skips blank rows and reports invalid JSON, bad tags, or offsets past the end of the description.</td></tr>
+<tr><td><code>remove_engdocdesc_ner_tags</code></td><td>PGPID range</td><td>Clears <code>Document.ner_tags</code> for the range, inclusive.</td></tr>
+<tr><td><code>ingest_annotation_ner_tags</code></td><td>CSV: <code>annotation_id</code>, <code>PGPID</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td>Converts offsets from the NER input text to <code>content_json</code> by character alignment. Tags in JSON strings that have moved, or differ only by a non-breaking space, are placed by matching the string. Checks the tagged JSON parses and its text matches the transcription. Reports each skipped row with annotation id and PGPID.</td></tr>
+<tr><td><code>remove_annotation_ner_tags</code></td><td>PGPID range</td><td>Clears <code>Annotation.ner_tags</code> and lists each annotation with its PGPID.</td></tr>
+</tbody>
+</table>
+</div>
+<h3>The Arabic pipeline, and what had to be fixed in its output</h3>
+<p>Each annotation's JSON is written to <code>&lt;n&gt;.txt</code> and linked to its id by line <i>n</i> of <code>anno_id.txt</code>. The model writes BIO tags (<code>word {B-PERS}</code>) to <code>&lt;n&gt;_result.txt</code>, and <code>bio_to_xml.py</code> turns them into inline XML. The results are combined into <code>arabic_all.csv</code>, where <code>ner_tags</code> is derived from the tagged text.</p>
+<div class="scroll">
+<table>
+<thead><tr><th>Problem in the output</th><th class="n">Affected</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>Model labels people <code>PERS</code>; converter knew only <code>PER</code></td><td class="n">6,809 markers</td><td>Converter accepts <code>PERS</code>; files converted to 2,970 PER entities</td></tr>
+<tr><td>Closing tag after the closing quote of the transcription</td><td class="n">201 rows</td><td>Entity ends moved back to readable text</td></tr>
+<tr><td>Closing tag after the closing quote of a label</td><td class="n">35 rows</td><td>Quote moved after the closing tag</td></tr>
+<tr><td>Tag wrapping the end of the canvas URL</td><td class="n">3 rows</td><td>Tag removed</td></tr>
+<tr><td>13 characters missing from NER text (PGPID 16253)</td><td class="n">1 row</td><td>Copied from the source by sequence alignment</td></tr>
+</tbody>
+</table>
+</div>
+<p>All 1,490 annotations now load, with 6,269 tags. Two problems remain in the data: 1,604 entities include HTML or JSON markup inside the tag, such as <code>&lt;PER&gt;lang="ar"&gt;كان&lt;/PER&gt;</code>. In 23 annotations every PER tag starts inside an HTML attribute, so they show no highlights. Locally, 36,175 documents have description tags.</p>
+
+<h2 id="alternatives">Alternatives considered</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Option</th><th>For</th><th>Against</th></tr></thead>
+<tbody>
+<tr><td><b>Parallel marked copies</b> (first version)</td><td>Simple to render</td><td>Stale text after any edit; NER rewrote text; two copies to keep in step. Rejected in review.</td></tr>
+<tr><td><b>Offsets only</b></td><td>No copy of the text; small</td><td>Every edit shifts highlights, as in PGPID 4182</td></tr>
+<tr class="chosen"><td><b>Offsets realigned on save</b> (chosen)</td><td>No copy; highlights follow edits from every path that saves; cheap to render; one format for both models</td><td>Edits that skip <code>save()</code> aren't caught; can't repair drift that already exists; one extra query per save of a tagged record</td></tr>
+<tr><td><b>W3C TextQuoteSelector</b>: exact, prefix, suffix; resolved at render time</td><td>A web standard; never highlights the wrong text; works whatever path changed the text</td><td>Has to search the text on every render; ambiguous for repeated short names such as "Musa"; needs more storage and a new matching step</td></tr>
+<tr><td><b>Re-run NER on every save</b></td><td>Always current</td><td>The model runs outside this codebase; too slow and too heavy for a web request</td></tr>
+</tbody>
+</table>
+</div>
+<p>The approaches can be combined: storing <code>exact</code> beside each span would let the renderer check that a span still covers the text it was found on, which catches the edits that skip <code>save()</code>.</p>
+
+<h2 id="testing">Testing</h2>
+<ul>
+<li>711 tests pass across the annotations, footnotes and corpus apps. Codecov reports 98.74% coverage of the PR's changes and 98.96% overall at <code>aa48988</code>.</li>
+<li>New tests cover realignment, edits through the admin form and through the annotations API, both ingest commands and their skip reasons, the overlay, and <code>b.</code>/<code>bt.</code> merging.</li>
+<li>Review checklist: the last two items, "highlights update correctly" after edits through the admin and through the transcription editor, are now ready to test again.</li>
+</ul>
+
+<h2 id="rollout">Rollout and rollback</h2>
+<ol>
+<li>Squash the annotations migrations, then migrate.</li>
+<li>Run each ingest command with <code>--dry-run</code>, read the skipped rows, then run it for real. Each command saves all or nothing.</li>
+<li>Check a sample of documents logged in and logged out, using the PGPID lists in the PR checklist.</li>
+</ol>
+<p><b>Rollback:</b> the remove commands clear tags by PGPID range without touching any text. The migrations only add and remove nullable columns, so they can be reversed, though reversing loses the stored tags. Before migrating, confirm that any <code>marked_content</code> column is empty on that database.</p>
+
+<h2 id="risks">Risks are mostly about highlights on the wrong words, never about the text</h2>
+<p>Text is never copied or rewritten, so the worst outcome of any risk below is a missing or misplaced highlight, seen only by logged-in users, who can turn highlighting off.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td><b>Entanglement of NER tags, markup tags and JSON quotes.</b> NER runs on raw annotation JSON, so entity boundaries can cross HTML tags and JSON string quotes: a closing tag after a string's closing quote makes the JSON invalid, and a tag can start inside an HTML attribute.</td><td><span class="tag med">medium</span></td><td><span class="tag low">low</span> highlights missing for the affected annotation</td><td>239 such rows were repaired before ingest by moving or removing tags. The ingest command rejects tags that break the JSON, and the renderer falls back to plain text when the tagged JSON doesn't parse. A lasting fix is for the pipeline to tag only the transcription text, not the JSON around it.</td></tr>
+<tr><td><b>Drift of the tags indices.</b> Spans point at the wrong characters when the text changes without them being realigned. This happens in two ways: descriptions edited between the NER run and ingest (PGPID 4182), and edits that skip <code>save()</code>, such as <code>QuerySet.update()</code>, raw SQL and data migrations.</td><td><span class="tag low">low</span></td><td><span class="tag med">medium</span> descriptions: wrong words highlighted; transcriptions: plain text</td><td>Run NER again on current descriptions before ingest; the ingest command only checks that offsets fit the text, so it can't catch existing drift. Transcriptions fall back to plain text when the text check fails; descriptions have no such check. Storing <code>exact</code> text beside each span would let the renderer refuse stale spans in both.</td></tr>
+<tr><td><b>Realignment mistakes</b> after an edit, mainly when the edit repeats a nearby name.</td><td><span class="tag low">low</span></td><td><span class="tag low">low</span> one highlight lost or misplaced</td><td>Simulations lost 6 and misplaced 9 of 18,791 description tags. Tags that can't be placed are dropped rather than guessed.</td></tr>
+<tr><td><b>Model mislabels</b>, such as a place tagged as a person.</td><td><span class="tag med">medium</span></td><td><span class="tag low">low</span> scholars misled if highlights are taken as fact</td><td>Presented as a visual cue to logged-in users only, with an off switch; accuracy is out of scope.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="security">Security and privacy</h2>
+<ul>
+<li>Highlights render only for authenticated users. Logged-out requests showed no marks in testing.</li>
+<li>The texts are already public; the spans add no new data.</li>
+<li>Descriptions were already rendered as HTML, and highlighting doesn't change that. Tag names are checked against <code>[A-Z]+</code> before they become markup, and only fixed <code>mark</code> classes are written.</li>
+<li>Transcription HTML is still sanitised by <code>Annotation.set_content()</code> when edited.</li>
+</ul>
+
+<h2 id="appendix">Appendix</h2>
+<h3>Files</h3>
+<ul>
+<li><code>geniza/corpus/ner.py</code>: <code>realign_tags()</code></li>
+<li><code>geniza/corpus/models.py</code>: <code>ner_tags</code>, <code>merged_ner_tags</code>, <code>marked_description_html</code>, <code>update_ner_tags()</code></li>
+<li><code>geniza/annotations/models.py</code>: <code>ner_tags</code>, <code>content_json</code>, <code>overlay_ner_tags()</code>, <code>marked_content_html()</code>, <code>update_ner_tags()</code></li>
+<li><code>geniza/footnotes/models.py</code>: <code>marked_content_html</code></li>
+<li><code>geniza/common/utils.py</code>, <code>geniza/context_processors.py</code>, <code>geniza/corpus/admin.py</code>, <code>geniza/corpus/views.py</code>: the on/off switch</li>
+<li>Commands in <code>geniza/corpus/management/commands/</code> and <code>geniza/annotations/management/commands/</code></li>
+<li>Styles in <code>sitemedia/scss/base/_colors.scss</code>, <code>pages/_document.scss</code> and <code>components/_transcription.scss</code></li>
+</ul>
+<h3>Terms</h3>
+<ul>
+<li><b>NER</b>: named entity recognition. <b>BIO</b>: begin, inside, outside tagging, one label per word.</li>
+<li><b>Span</b>: a tag with start and end character offsets.</li>
+<li><b>Drift</b>: highlights pointing at the wrong characters after the text changed.</li>
+<li><b>Realign</b>: move spans to the new text by diffing old and new text.</li>
+</ul>
+</div>
+
+<nav class="pager" aria-label="Previous and next"><a href="index.html"><span>Previous</span>Home</a><a href="reconstruction.html"><span>Next</span>Reconstructing highlighted text</a></nav>
+<footer>Written from PR #2044, its review thread, and the work on the <code>marked_footnotes</code> branch up to commit <code>aa48988</code>. Figures are from the author's local development database and the ingested NER output.</footer>
+</div>
+</body>
+</html>
