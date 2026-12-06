@@ -102,6 +102,10 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 .pager a{display:block;border:1px solid var(--rule);border-radius:4px;padding:12px 14px;text-decoration:none;color:var(--ink)}
 .pager a:hover,.pager a:focus-visible{border-color:var(--accent)}
 .pager span{display:block;font-size:13px;color:var(--muted)}
+.steps3{margin:8px 0 24px}
+.steps3 .shot{margin:0 0 14px}
+.steps3 img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--rule);border-radius:4px}
+.steps3 .shot p{font-size:14px;margin:6px 0 0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -131,6 +135,13 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 </nav>
 <div class="col">
 <h2 id="overview">Two inputs, one output, nothing written back</h2>
+<figure class="steps3">
+<div class="shot"><img src="img/english_1.png" width="1810" height="250" alt="An empty description area with two outlines marking where the entities Yodfat and Vespasian will fall"><p><b>1. Calculate.</b> Where each entity falls, worked out from its stored offsets before anything is drawn.</p></div>
+<div class="shot"><img src="img/english_2.png" width="1810" height="250" alt="The plain description: Folio probably from the Arabic version of Yosippon, containing part of the speech against suicide at the siege of Yodfat. Mentions Vespasian. ASE"><p><b>2. Overlay.</b> The stored plain text, onto which the opening and closing tags are placed on the fly.</p></div>
+<div class="shot"><img src="img/english_3.png" width="1820" height="286" alt="The same description with Yodfat highlighted as a place and Vespasian highlighted as a person"><p><b>3. Highlight.</b> The result shown to logged-in users: Yodfat marked as a place, Vespasian as a person.</p></div>
+<figcaption>The three steps on a real English document description from the site.</figcaption>
+</figure>
+
 <p><b>Inputs.</b> The stored text, and its spans in the form <code>[{"tag": "PER", "start": 217, "end": 228}, …]</code>. Offsets count Unicode code points and <code>end</code> is exclusive.</p>
 <ul>
 <li>For a document, the text is <code>Document.description_en</code>, an HTML fragment.</li>
