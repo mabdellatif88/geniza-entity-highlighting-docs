@@ -109,7 +109,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html" aria-current="page">3. Playing catchup</a></nav>
+<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html" aria-current="page">3. Playing catchup</a><a href="commands.html">4. Management commands</a></nav>
 <div class="wrap">
 <header>
 <h1>Playing catchup: updating highlights when plain text is edited</h1>
@@ -404,7 +404,7 @@ return the kept tags</code></pre>
 </table>
 </div>
 </div>
-<nav class="pager" aria-label="Previous and next"><a href="reconstruction.html"><span>Previous</span>Reconstructing highlighted text</a></nav>
+<nav class="pager" aria-label="Previous and next"><a href="reconstruction.html"><span>Previous</span>Reconstructing highlighted text</a><a href="commands.html"><span>Next</span>Management commands</a></nav>
 <footer>Guided by the <a href="reconstruction.html">Reconstructing highlighted text</a> design. Written from the code on the <code>marked_footnotes</code> branch, commit <code>aa48988</code>; the worked examples and timings were run against the real functions and the local database.</footer>
 </div>
 </body>

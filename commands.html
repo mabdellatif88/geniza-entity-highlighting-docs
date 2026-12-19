@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running the NER management commands</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a design document of record, edited to be scanned; decision first
+   IDEA a journal article: one reading column, wide figures, notes in the margin
+   PICTURE the data flow from offline NER to a highlighted page, with the new save-time realignment loop in the accent
+   COLOUR white ground, ink #14110f, ultramarine #1d2bd8 for what this PR adds, cool grey rules; night #0d0e18
+   TYPE Spectral 500 for headings + Inter for text, tables and labels
+   LAYOUT laptop: title and decision across the top, diagram full width beneath, then one column with figures breaking wide; phone: stacked, tables scroll or stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e9e8f2);--muted:light-dark(#5b5d6b,#a3a5b8);--rule:light-dark(#dcdde4,#2a2c3d);--accent:light-dark(#1d2bd8,#8d97ff);--tint:light-dark(#f2f3fd,#161937);--warn:light-dark(#9a3412,#fdba74);--ok:light-dark(#166534,#86efac)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,16px)}
+.col{max-width:760px}
+header{padding:clamp(28px,5vw,64px) 0 12px}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,50px);max-width:900px}
+h2{font-size:clamp(25px,3vw,31px);margin:56px 0 14px;padding-top:22px;border-top:1px solid var(--rule)}
+h3{font-size:20px;margin:30px 0 8px}
+p{margin:0 0 14px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:10px 28px;margin:22px 0 0;padding:14px 0;border-block:1px solid var(--rule);font-size:14px}
+.meta dt{color:var(--muted);font-size:13px}
+.meta dd{margin:0;font-weight:500}
+.decision{font-size:18px;line-height:1.55;max-width:900px;margin:22px 0 0}
+.decision strong{color:var(--accent);font-weight:600}
+nav.scroll{display:flex;gap:6px 18px;white-space:nowrap;padding:12px 0;border-bottom:1px solid var(--rule);font-size:14px;margin-top:26px;background:var(--bg)}
+nav a{color:var(--muted);text-decoration:none;flex:none}
+nav a:hover,nav a:focus-visible{color:var(--accent)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+.scroll{overflow-x:auto}
+figure{margin:28px 0}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:760px}
+.flow svg{width:100%;height:auto;display:block;color:var(--ink)}
+.flow{overflow-x:auto}
+.flow svg{min-width:720px}
+.uml svg{min-width:860px}
+.chart svg{min-width:900px}
+h3.col{margin-top:30px}
+svg text{font:13px Inter,system-ui,sans-serif;fill:currentColor}
+svg .acc{color:var(--accent)}
+svg .sub{fill:var(--muted);font-size:12px}
+a{color:var(--accent)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--tint);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--tint);padding:12px 14px;border-radius:4px;overflow-x:auto;font-size:13.5px;line-height:1.5;margin:0 0 16px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 18px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--muted);border-bottom:1px solid var(--ink);padding:6px 10px 6px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:8px 10px 8px 0;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.chosen td{background:var(--tint)}
+tr.chosen td:first-child{box-shadow:inset 3px 0 0 var(--accent);padding-left:10px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px;white-space:nowrap}
+.tag.open{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.tag.done{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.tag.high{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.tag.med{background:color-mix(in srgb,var(--warn) 10%,transparent);color:var(--warn)}
+.tag.low{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
+.tag.new{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:0;margin:20px 0 8px;border-top:3px solid var(--rule)}
+.step{padding:12px 16px 4px 0;position:relative}
+.step::before{content:"";position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--muted)}
+.step.now::before{border-color:var(--accent);background:var(--accent)}
+.step b{display:block;font-family:Spectral,Georgia,serif;font-size:18px;font-weight:500}
+.step .when{font-size:13px;color:var(--muted)}
+.step p{font-size:14.5px;margin:6px 0 0}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 14px;margin:18px 0;font-size:15px}
+.note.warn{border-color:var(--warn)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:8px 36px}
+ul,ol{padding-left:1.25em;margin:0 0 14px}
+li{margin:3px 0}
+footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font-size:13px;color:var(--muted)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12px;white-space:normal}.stack td:empty{display:none}tr.chosen td:first-child{box-shadow:none;padding-left:7.5em}tr.chosen{box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}}
+.site{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;padding:14px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:14px;background:var(--bg)}
+.site a{color:var(--ink);text-decoration:none;padding:4px 0;border-bottom:2px solid transparent}
+.site a:hover,.site a:focus-visible{color:var(--accent)}
+.site a[aria-current=page]{border-bottom-color:var(--accent);font-weight:600}
+.site .home{font-family:Spectral,Georgia,serif;font-size:18px;font-weight:600;margin-right:auto}
+.pager{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin:48px 0 0}
+.pager a{display:block;border:1px solid var(--rule);border-radius:4px;padding:12px 14px;text-decoration:none;color:var(--ink)}
+.pager a:hover,.pager a:focus-visible{border-color:var(--accent)}
+.pager span{display:block;font-size:13px;color:var(--muted)}
+/* commands: keep identifiers in the first column whole */
+.keep td:first-child code{overflow-wrap:normal;white-space:nowrap}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html" aria-current="page">4. Management commands</a></nav>
+<div class="wrap">
+<header>
+<h1>Running the NER management commands</h1>
+<p class="decision">Four commands load NER output into the database and take it out again: <strong>two ingest commands read a CSV</strong>, and <strong>two remove commands clear tags for a range of PGPIDs</strong>. Each one saves all or nothing, never changes text, and has a <code>--dry-run</code> option that reports what it would do.</p>
+<dl class="meta">
+<div><dt>Status</dt><dd>Reference</dd></div>
+<div><dt>Pull request</dt><dd><a href="https://github.com/Princeton-CDH/geniza/pull/2044">#2044</a></dd></div>
+<div><dt>Parent doc</dt><dd><a href="tagging.html#ingest">Tagging potential entities</a></dd></div>
+<div><dt>Author</dt><dd>@mabdellatif88</dd></div>
+<div><dt>Last updated</dt><dd>18 December 2026</dd></div>
+</dl>
+<nav class="scroll" aria-label="Sections">
+<a href="#overview">Overview</a><a href="#shared">Shared rules</a><a href="#tags">Tag format</a><a href="#ingest-annotation">ingest_annotation_ner_tags</a><a href="#remove-annotation">remove_annotation_ner_tags</a><a href="#ingest-description">ingest_engdocdesc_ner_tags</a><a href="#remove-description">remove_engdocdesc_ner_tags</a><a href="#runbook">Runbook</a>
+</nav>
+</header>
+
+<div class="col">
+<h2 id="overview">Two commands per kind of text</h2>
+<div class="scroll">
+<table class="stack keep">
+<thead><tr><th>Command</th><th>Input</th><th>Writes to</th></tr></thead>
+<tbody>
+<tr><td><a href="#ingest-annotation"><code>ingest_annotation_ner_tags</code></a></td><td>CSV: <code>annotation_id</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td><code>annotations_ner</code>, one row per tagged annotation</td></tr>
+<tr><td><a href="#remove-annotation"><code>remove_annotation_ner_tags</code></a></td><td>first and last PGPID</td><td>deletes rows from <code>annotations_ner</code></td></tr>
+<tr><td><a href="#ingest-description"><code>ingest_engdocdesc_ner_tags</code></a></td><td>CSV: <code>PGPID</code>, <code>db_ner_spans</code></td><td><code>corpus_document.ner_tags</code></td></tr>
+<tr><td><a href="#remove-description"><code>remove_engdocdesc_ner_tags</code></a></td><td>first and last PGPID</td><td>sets <code>corpus_document.ner_tags</code> to null</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">Annotation tags are stored in their own table, <code>annotations_ner</code> (<code>annotation_id</code> as both primary key and foreign key, and <code>ner_tags</code>), added by annotations migration <code>0008_annotationner</code>. Run <code>./manage.py migrate</code> before using the annotation commands, or they fail with <code>relation "annotations_ner" does not exist</code>. Description tags are still a column on the document.</p>
+
+<h2 id="shared">Rules all four commands share</h2>
+<ul>
+<li><b>All or nothing.</b> Each run is one transaction. A problem with the file as a whole, such as a missing column or a duplicate id, stops the command before anything is saved.</li>
+<li><b>Dry runs.</b> <code>--dry-run</code> runs every check and prints the same report, with "Would update" or "Would remove" in place of "Updated" or "Removed", and saves nothing.</li>
+<li><b>Text is never changed.</b> Only tags are written. Annotations' <code>modified</code> dates and documents' <code>last_modified</code> dates stay the same, and nothing needs reindexing in Solr, because tags aren't indexed.</li>
+<li><b>Ingest replaces.</b> A row's tags replace any tags already stored for that annotation or document. Records that aren't in the CSV are left alone.</li>
+<li><b>Blank is not empty.</b> A blank tags cell skips the row and keeps the stored tags. <code>[]</code> stores "NER ran and found nothing". Removing tags stores null, meaning "NER has not been run".</li>
+<li><b>Ranges include both ends.</b> <code>444 500</code> covers PGPIDs 444 to 500. Give the same PGPID twice for one document. A start greater than the end is an error.</li>
+</ul>
+
+<h2 id="tags">Both CSVs use the same tag format</h2>
+<p>The tags cell holds a JSON list. Each tag has exactly three keys:</p>
+<pre><code>[{"tag": "PER", "start": 217, "end": 228},
+ {"tag": "LOC", "start": 545, "end": 550}]</code></pre>
+<div class="scroll">
+<table class="stack keep">
+<thead><tr><th>Key</th><th>Type</th><th>Rule</th></tr></thead>
+<tbody>
+<tr><td><code>tag</code></td><td>string</td><td>The entity type, such as <code>PER</code>, <code>LOC</code> or <code>MISC</code>. Annotation tags must be uppercase letters only (<code>[A-Z]+</code>). Description tags can be any string, but only PER and LOC are highlighted.</td></tr>
+<tr><td><code>start</code></td><td>integer</td><td>First character of the entity, counted from 0 in Unicode code points, as Python counts them.</td></tr>
+<tr><td><code>end</code></td><td>integer</td><td>One past the last character (exclusive). <code>0 ≤ start &lt; end ≤</code> the length of the text.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Files are read as UTF-8, with or without a byte order mark. The header row is required and column names are case-sensitive. Other columns are ignored. Quoted cells can contain commas and line breaks.</p>
+
+<h2 id="ingest-annotation"><code>ingest_annotation_ner_tags</code> loads transcription tags</h2>
+<pre><code>./manage.py ingest_annotation_ner_tags arabic_all.csv --dry-run
+./manage.py ingest_annotation_ner_tags arabic_all.csv</code></pre>
+<h3>Input CSV</h3>
+<div class="scroll">
+<table class="stack keep">
+<thead><tr><th>Column</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>annotation_id</code></td><td>The annotation's UUID, as in <code>annotations_annotation.id</code>. Must be a valid UUID and appear only once in the file.</td></tr>
+<tr><td><code>json_formated_text</code></td><td>The exact annotation JSON text the NER model read. The tag offsets are measured in this text. Note the spelling: one "t" in <code>formated</code>.</td></tr>
+<tr><td><code>ner_tags</code></td><td>The tags, in the <a href="#tags">format above</a>, with offsets into <code>json_formated_text</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>annotation_id,json_formated_text,ner_tags
+d8ed5124-fde1-42bc-b11a-cf7eeedfcc8f,"{ ""body"": [ { ""type"": ""TextualBody"", ""label"": ""Recto"", ""value"": ""&lt;p&gt;…&lt;/p&gt;…"" … } ], … }","[{""tag"": ""PER"", ""start"": 192, ""end"": 203}, {""tag"": ""MISC"", ""start"": 280, ""end"": 299}]"</code></pre>
+<p>No PGPID column is needed: the command looks up each annotation's PGPID in the database to report skipped rows.</p>
+<h3>Why the NER input text is needed, and what is stored</h3>
+<p>Stored offsets point into <code>Annotation.content_json</code>, the annotation's <code>content</code> serialised with sorted keys. The text the model read is the same content written differently: pretty-printed and joined into one line, with keys in their original order, and with the line wraps and non-breaking-space changes the NER preprocessing made. In <code>arabic_all.csv</code>, 1,474 of the 1,490 rows differ in length from the stored content.</p>
+<p>So the command lines up <code>json_formated_text</code> with <code>content_json</code> character by character and moves each tag to its matching characters. A tag inside a JSON string that moved as a whole, for example because of key order, is placed by finding that string. It then checks the result:</p>
+<ol>
+<li>the moved tag covers the same text, ignoring whitespace, as it did in <code>json_formated_text</code>;</li>
+<li>the tags overlay <code>content_json</code> without breaking the JSON;</li>
+<li>the highlighted text still matches the annotation's current transcription.</li>
+</ol>
+<p>Only the converted tags are saved, to <code>annotations_ner</code>. <code>json_formated_text</code> is not stored. Using the offsets as they are, against a string rebuilt from the database, would put 457 of the file's 6,269 tags (in 75 annotations) on the wrong words, without any warning.</p>
+<h3>Output</h3>
+<pre><code>Skipped annotation d8ed5124-fde1-42bc-b11a-cf7eeedfcc8f (PGPID 814): invalid JSON (Expecting value: line 1 column 1 (char 0))
+Skipped annotation 00000000-0000-0000-0000-000000000000: not found
+Would update 0 annotation(s); 1 unchanged, 0 blank, 1 invalid, 1 not found</code></pre>
+<p>The PGPID is shown when the annotation's footnote is on a document, and left out when the annotation isn't found or its footnote belongs to something else, such as a person.</p>
+<h3>Rows that are skipped and reported</h3>
+<div class="scroll">
+<table class="stack keep">
+<thead><tr><th>Message</th><th>Cause</th></tr></thead>
+<tbody>
+<tr><td><code>not found</code></td><td>No annotation with that id.</td></tr>
+<tr><td><code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code></td><td>The tags cell isn't a JSON list of tags in the format above.</td></tr>
+<tr><td><code>offsets do not fit text of length n</code></td><td>A tag lies outside <code>json_formated_text</code>.</td></tr>
+<tr><td><code>tag not found in annotation content</code>, <code>tag text differs in annotation content</code></td><td>A tag can't be matched to the same text in the stored annotation, usually because the transcription was edited after NER ran.</td></tr>
+<tr><td><code>annotation content with tags could not be parsed</code></td><td>The tags cut through JSON syntax, for example across a closing quote.</td></tr>
+<tr><td><code>text does not match annotation content</code></td><td>The highlighted text differs from the current transcription.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Rows with a blank tags cell are counted as blank, and rows whose tags are already stored as unchanged. Neither is reported line by line.</p>
+<h3>Errors that stop the run</h3>
+<p><code>CSV is missing columns: …</code>, <code>Invalid annotation id on row n</code>, <code>Duplicate annotation id in CSV</code>, <code>CSV file not found</code>.</p>
+
+<h2 id="remove-annotation"><code>remove_annotation_ner_tags</code> clears transcription tags by PGPID</h2>
+<pre><code>./manage.py remove_annotation_ner_tags 444 500 --dry-run
+./manage.py remove_annotation_ner_tags 814 814          # one document</code></pre>
+<p>Deletes the <code>annotations_ner</code> rows for every annotation on documents in the range, and lists each one with its PGPID, in PGPID order. Annotation content and dates are not changed.</p>
+<pre><code>Would remove tags from annotation d8ed5124-fde1-42bc-b11a-cf7eeedfcc8f (PGPID 814)
+Would remove tags from annotation dec71102-ed97-4afb-944a-40cb8773719c (PGPID 814)
+Would remove tags from 2 annotation(s) in PGPID range 814-814</code></pre>
+
+<h2 id="ingest-description"><code>ingest_engdocdesc_ner_tags</code> loads description tags</h2>
+<pre><code>./manage.py ingest_engdocdesc_ner_tags english_ner_tags.csv --dry-run
+./manage.py ingest_engdocdesc_ner_tags english_ner_tags.csv</code></pre>
+<h3>Input CSV</h3>
+<div class="scroll">
+<table class="stack keep">
+<thead><tr><th>Column</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>PGPID</code></td><td>The document's id, a whole number. Must appear only once in the file.</td></tr>
+<tr><td><code>db_ner_spans</code></td><td>The tags, in the <a href="#tags">format above</a>, with offsets into the document's current English description (<code>description_en</code>).</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code>PGPID,db_ner_spans
+444,"[{""tag"": ""LOC"", ""start"": 59, ""end"": 65}, {""tag"": ""PER"", ""start"": 123, ""end"": 130}]"
+445,"[{""tag"": ""PER"", ""start"": 55, ""end"": 62}]"
+446,[]</code></pre>
+<p>Offsets are used as they are, with no conversion, so they must have been computed on the description as it is stored now.</p>
+<p class="note warn">The command checks only that each tag fits inside the description. It can't tell whether a description was edited after NER ran, so tags on an edited description may highlight the wrong words. Run NER again on current descriptions before ingesting.</p>
+<h3>Output</h3>
+<pre><code>Skipped PGPID 42323: document not found
+Skipped PGPID 42324: document not found
+Would update 2 document(s); 36173 unchanged, 0 blank, 0 invalid, 128 not found</code></pre>
+<p>Skipped rows are reported as <code>document not found</code>, <code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code>, or <code>offsets do not fit description of length n</code>. The run stops on <code>CSV is missing columns</code>, <code>Invalid PGPID on line n</code>, <code>Duplicate PGPID in CSV</code> or <code>CSV file not found</code>.</p>
+
+<h2 id="remove-description"><code>remove_engdocdesc_ner_tags</code> clears description tags by PGPID</h2>
+<pre><code>./manage.py remove_engdocdesc_ner_tags 444 500 --dry-run
+./manage.py remove_engdocdesc_ner_tags 444 444          # one document</code></pre>
+<p>Sets <code>ner_tags</code> to null for tagged documents in the range and reports the count. Descriptions are not changed.</p>
+<pre><code>Would remove tags from 42 document(s) in PGPID range 444-500</code></pre>
+
+<h2 id="runbook">Runbook</h2>
+<ol>
+<li>Migrate, so that <code>annotations_ner</code> exists: <code>./manage.py migrate</code>.</li>
+<li>Run each ingest command with <code>--dry-run</code> and read the skipped rows. "not found" usually means the CSV was made from a different database.</li>
+<li>Run it again without <code>--dry-run</code>. Running it a second time is safe: rows already stored are counted as unchanged.</li>
+<li>Check a sample of documents while logged in. Highlights aren't shown to visitors who aren't logged in.</li>
+<li>To undo, run the matching remove command over the same PGPIDs.</li>
+</ol>
+</div>
+<nav class="pager" aria-label="Previous and next"><a href="catchup.html"><span>Previous</span>Playing catchup</a></nav>
+<footer>Written from the code on the <code>marked_footnotes</code> branch at commit <code>d70ffc0</code>. The example output comes from dry runs against the author's local development database.</footer>
+</div>
+</body>
+</html>

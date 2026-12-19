@@ -92,7 +92,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html" aria-current="page">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a></nav>
+<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html" aria-current="page">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html">4. Management commands</a></nav>
 <div class="wrap">
 <header>
 <h1>Tagging potential entities in PGP text</h1>
@@ -206,13 +206,13 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <thead><tr><th>Field</th><th>Offsets count characters in</th><th>Migration</th></tr></thead>
 <tbody>
 <tr><td><code>Document.ner_tags</code></td><td><code>description_en</code>, after <code>save()</code> normalises non-breaking spaces</td><td>corpus <code>0054_document_ner_tags</code>, a squash of 0054–0056</td></tr>
-<tr><td><code>Annotation.ner_tags</code></td><td><code>Annotation.content_json</code>: <code>json.dumps(content, ensure_ascii=False, sort_keys=True)</code></td><td>annotations <code>0008</code>; <code>0007</code> and <code>0009</code> add and remove <code>marked_content</code></td></tr>
+<tr><td><code>Annotation.ner_tags</code>, stored in table <code>annotations_ner</code> (<code>annotation_id</code>, <code>ner_tags</code>)</td><td><code>Annotation.content_json</code>: <code>json.dumps(content, ensure_ascii=False, sort_keys=True)</code></td><td>annotations <code>0007_annotation_ner_tags</code> (a squash) adds the column; <code>0008_annotationner</code> moves it to its own table. An untagged annotation has no row.</td></tr>
 </tbody>
 </table>
 </div>
 <p><b>Why annotation offsets point into JSON text.</b> NER ran over each annotation's whole JSON, and some entities fall in labels as well as in the transcription. Pointing into a fixed serialisation of <code>content</code> lets the page rebuild the tagged JSON exactly and reuse one parser for it.</p>
 <p><b>Why the keys are sorted.</b> Postgres JSONB returns keys in its own order, and the editor posts them in another. Without sorting, saving unchanged content would move every offset.</p>
-<p class="note">Updates go through <code>QuerySet.update()</code>, so ingesting or removing tags changes neither <code>last_modified</code> nor <code>modified</code>. Tags are not indexed in Solr, so nothing needs reindexing.</p>
+<p class="note">The commands write tags directly, without saving the document or annotation, so ingesting or removing tags changes neither <code>last_modified</code> nor <code>modified</code>. Tags are not indexed in Solr, so nothing needs reindexing.</p>
 
 <h2 id="render">Highlights are drawn from the spans at render time</h2>
 <p>This section summarises the steps. The separate design doc <a href="reconstruction.html">Reconstructing highlighted text</a> covers them in detail, with class and sequence diagrams, pseudo code, worked examples and edge cases.</p>
@@ -273,11 +273,12 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <tbody>
 <tr><td><code>ingest_engdocdesc_ner_tags</code></td><td>CSV: <code>PGPID</code>, <code>db_ner_spans</code></td><td>Replaces tags per document. Skips blank rows and reports invalid JSON, bad tags, or offsets past the end of the description.</td></tr>
 <tr><td><code>remove_engdocdesc_ner_tags</code></td><td>PGPID range</td><td>Clears <code>Document.ner_tags</code> for the range, inclusive.</td></tr>
-<tr><td><code>ingest_annotation_ner_tags</code></td><td>CSV: <code>annotation_id</code>, <code>PGPID</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td>Converts offsets from the NER input text to <code>content_json</code> by character alignment. Tags in JSON strings that have moved, or differ only by a non-breaking space, are placed by matching the string. Checks the tagged JSON parses and its text matches the transcription. Reports each skipped row with annotation id and PGPID.</td></tr>
-<tr><td><code>remove_annotation_ner_tags</code></td><td>PGPID range</td><td>Clears <code>Annotation.ner_tags</code> and lists each annotation with its PGPID.</td></tr>
+<tr><td><code>ingest_annotation_ner_tags</code></td><td>CSV: <code>annotation_id</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td>Converts offsets from the NER input text to <code>content_json</code> by character alignment. Tags in JSON strings that have moved, or differ only by a non-breaking space, are placed by matching the string. Checks the tagged JSON parses and its text matches the transcription. Reports each skipped row with annotation id and the PGPID looked up from the database.</td></tr>
+<tr><td><code>remove_annotation_ner_tags</code></td><td>PGPID range</td><td>Deletes the annotations' <code>annotations_ner</code> rows and lists each annotation with its PGPID.</td></tr>
 </tbody>
 </table>
 </div>
+<p>Usage, examples, CSV formats and every skip message are in <a href="commands.html">Running the NER management commands</a>.</p>
 <h3>The Arabic pipeline, and what had to be fixed in its output</h3>
 <p>Each annotation's JSON is written to <code>&lt;n&gt;.txt</code> and linked to its id by line <i>n</i> of <code>anno_id.txt</code>. The model writes BIO tags (<code>word {B-PERS}</code>) to <code>&lt;n&gt;_result.txt</code>, and <code>bio_to_xml.py</code> turns them into inline XML. The results are combined into <code>arabic_all.csv</code>, where <code>ner_tags</code> is derived from the tagged text.</p>
 <div class="scroll">
