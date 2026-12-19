@@ -107,7 +107,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <div><dt>Last updated</dt><dd>19 December 2026</dd></div>
 </dl>
 <nav class="scroll" aria-label="Sections">
-<a href="#overview">Overview</a><a href="#shared">Shared rules</a><a href="#tags">Tag format</a><a href="#ingest-annotation">ingest_annotation_ner_tags</a><a href="#remove-annotation">remove_annotation_ner_tags</a><a href="#ingest-description">ingest_engdocdesc_ner_tags</a><a href="#remove-description">remove_engdocdesc_ner_tags</a><a href="#runbook">Runbook</a>
+<a href="#overview">Overview</a><a href="#shared">Shared rules</a><a href="#tags">Tag format</a><a href="#ingest-arabic">ingest_arabic_ner_tags</a><a href="#remove-arabic">remove_arabic_ner_tags</a><a href="#ingest-english">ingest_english_ner_tags</a><a href="#remove-english">remove_english_ner_tags</a><a href="#runbook">Runbook</a>
 </nav>
 </header>
 
@@ -117,14 +117,16 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <table class="stack keep">
 <thead><tr><th>Command</th><th>Input</th><th>Writes to</th></tr></thead>
 <tbody>
-<tr><td><a href="#ingest-annotation"><code>ingest_annotation_ner_tags</code></a></td><td>CSV: <code>annotation_id</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td><code>annotations_ner</code>, one row per tagged annotation</td></tr>
-<tr><td><a href="#remove-annotation"><code>remove_annotation_ner_tags</code></a></td><td>first and last PGPID</td><td>deletes rows from <code>annotations_ner</code></td></tr>
-<tr><td><a href="#ingest-description"><code>ingest_engdocdesc_ner_tags</code></a></td><td>CSV: <code>PGPID</code>, <code>plain_text</code>, <code>ner_spans</code></td><td><code>documents_ner</code>, one row per tagged document</td></tr>
-<tr><td><a href="#remove-description"><code>remove_engdocdesc_ner_tags</code></a></td><td>first and last PGPID</td><td>deletes rows from <code>documents_ner</code></td></tr>
+<tr><td><a href="#ingest-arabic"><code>ingest_arabic_ner_tags</code></a></td><td>CSV: <code>annotation_id</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td><code>annotations_ner</code>, one row per tagged annotation</td></tr>
+<tr><td><a href="#remove-arabic"><code>remove_arabic_ner_tags</code></a></td><td>first and last PGPID</td><td>deletes rows from <code>annotations_ner</code></td></tr>
+<tr><td><a href="#ingest-english"><code>ingest_english_ner_tags</code></a></td><td>CSV: <code>PGPID</code>, <code>plain_text</code>, <code>ner_spans</code></td><td><code>documents_ner</code>, one row per tagged document</td></tr>
+<tr><td><a href="#remove-english"><code>remove_english_ner_tags</code></a></td><td>first and last PGPID</td><td>deletes rows from <code>documents_ner</code></td></tr>
 </tbody>
 </table>
 </div>
 <p class="note">Tags are stored in two tables of their own, each with just two columns: <code>annotations_ner</code> (<code>annotation_id</code>, <code>ner_tags</code>), added by annotations migration <code>0008_annotationner</code>, and <code>documents_ner</code> (<code>pgpid</code>, <code>ner_tags</code>), added by corpus migration <code>0055_documentner</code>. The first column of each is both the primary key and a foreign key to the annotation or document. A record with no tags has no row. Run <code>./manage.py migrate</code> before using the commands, or they fail with <code>relation "annotations_ner" does not exist</code> or <code>relation "documents_ner" does not exist</code>.</p>
+
+<p class="note">Renamed on 19 December 2026: <code>ingest_arabic_ner_tags</code> and <code>remove_arabic_ner_tags</code> were <code>ingest_annotation_ner_tags</code> and <code>remove_annotation_ner_tags</code>; <code>ingest_english_ner_tags</code> and <code>remove_english_ner_tags</code> were <code>ingest_engdocdesc_ner_tags</code> and <code>remove_engdocdesc_ner_tags</code>. The old names no longer work. The Arabic commands work on any annotation, whatever its language.</p>
 
 <h2 id="shared">Rules all four commands share</h2>
 <ul>
@@ -152,9 +154,9 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 </div>
 <p>Files are read as UTF-8, with or without a byte order mark. The header row is required and column names are case-sensitive. Other columns are ignored. Quoted cells can contain commas and line breaks.</p>
 
-<h2 id="ingest-annotation"><code>ingest_annotation_ner_tags</code> loads transcription tags</h2>
-<pre><code>./manage.py ingest_annotation_ner_tags arabic_all.csv --dry-run
-./manage.py ingest_annotation_ner_tags arabic_all.csv</code></pre>
+<h2 id="ingest-arabic"><code>ingest_arabic_ner_tags</code> loads transcription tags</h2>
+<pre><code>./manage.py ingest_arabic_ner_tags arabic_all.csv --dry-run
+./manage.py ingest_arabic_ner_tags arabic_all.csv</code></pre>
 <h3>Input CSV</h3>
 <div class="scroll">
 <table class="stack keep">
@@ -201,17 +203,17 @@ Would update 0 annotation(s); 1 unchanged, 0 blank, 1 invalid, 1 not found</code
 <h3>Errors that stop the run</h3>
 <p><code>CSV is missing columns: …</code>, <code>Invalid annotation id on row n</code>, <code>Duplicate annotation id in CSV</code>, <code>CSV file not found</code>.</p>
 
-<h2 id="remove-annotation"><code>remove_annotation_ner_tags</code> clears transcription tags by PGPID</h2>
-<pre><code>./manage.py remove_annotation_ner_tags 444 500 --dry-run
-./manage.py remove_annotation_ner_tags 814 814          # one document</code></pre>
+<h2 id="remove-arabic"><code>remove_arabic_ner_tags</code> clears transcription tags by PGPID</h2>
+<pre><code>./manage.py remove_arabic_ner_tags 444 500 --dry-run
+./manage.py remove_arabic_ner_tags 814 814          # one document</code></pre>
 <p>Deletes the <code>annotations_ner</code> rows for every annotation on documents in the range, and lists each one with its PGPID, in PGPID order. Annotation content and dates are not changed.</p>
 <pre><code>Would remove tags from annotation d8ed5124-fde1-42bc-b11a-cf7eeedfcc8f (PGPID 814)
 Would remove tags from annotation dec71102-ed97-4afb-944a-40cb8773719c (PGPID 814)
 Would remove tags from 2 annotation(s) in PGPID range 814-814</code></pre>
 
-<h2 id="ingest-description"><code>ingest_engdocdesc_ner_tags</code> loads description tags</h2>
-<pre><code>./manage.py ingest_engdocdesc_ner_tags english_all_ner_plain.csv --dry-run
-./manage.py ingest_engdocdesc_ner_tags english_all_ner_plain.csv</code></pre>
+<h2 id="ingest-english"><code>ingest_english_ner_tags</code> loads description tags</h2>
+<pre><code>./manage.py ingest_english_ner_tags english_all_ner_plain.csv --dry-run
+./manage.py ingest_english_ner_tags english_all_ner_plain.csv</code></pre>
 <h3>Input CSV</h3>
 <p>All three columns are required.</p>
 <div class="scroll">
@@ -250,9 +252,9 @@ Would update 2 document(s); 36020 unchanged, 0 blank, 0 invalid, 153 failed (out
 <p>Documents that fail because of outdated text are counted separately from invalid rows. Invalid rows are skipped and reported as <code>document not found</code>, <code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code>, or <code>offsets do not fit text of length n</code> (offsets are checked against <code>plain_text</code>). The run stops on <code>CSV is missing columns</code>, <code>Invalid PGPID on line n</code>, <code>Duplicate PGPID in CSV</code> or <code>CSV file not found</code>.</p>
 <p class="note warn">To bring tags to documents that fail, run NER again on their current descriptions and ingest the new output. The example output above is from <code>english_all_ner_plain.csv</code>: its <code>plain_text</code> was exported before 153 descriptions were last edited.</p>
 
-<h2 id="remove-description"><code>remove_engdocdesc_ner_tags</code> clears description tags by PGPID</h2>
-<pre><code>./manage.py remove_engdocdesc_ner_tags 444 500 --dry-run
-./manage.py remove_engdocdesc_ner_tags 444 444          # one document</code></pre>
+<h2 id="remove-english"><code>remove_english_ner_tags</code> clears description tags by PGPID</h2>
+<pre><code>./manage.py remove_english_ner_tags 444 500 --dry-run
+./manage.py remove_english_ner_tags 444 444          # one document</code></pre>
 <p>Deletes the <code>documents_ner</code> rows for documents in the range and reports the count. Descriptions and their dates are not changed.</p>
 <pre><code>Would remove tags from 42 document(s) in PGPID range 444-500</code></pre>
 
