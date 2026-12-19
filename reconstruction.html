@@ -411,7 +411,7 @@ return join(out)</code></pre>
 
 <h3>Beyond bytes</h3>
 <ul>
-<li><b>Smaller writes.</b> Re-ingesting NER output rewrites only the spans column, not a second copy of every text.</li>
+<li><b>Smaller writes.</b> Re-ingesting NER output rewrites only the spans, in <code>documents_ner</code> and <code>annotations_ner</code>, not a second copy of every text.</li>
 <li><b>Nothing else to index.</b> Neither form is indexed in Solr, so the search index is the same size either way.</li>
 <li><b>Compact form not worth it.</b> A positional form such as <code>["PER", 12, 17]</code> would make document spans slightly larger (8.14 MB) and annotation spans a third smaller (0.26 MB). That isn't enough to give up keys that explain themselves.</li>
 </ul>

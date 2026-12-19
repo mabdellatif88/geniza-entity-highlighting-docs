@@ -110,7 +110,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <div><dt>Child docs</dt><dd>1. <a href="reconstruction.html">Reconstructing highlighted text</a><br>2. <a href="catchup.html">Playing catchup: updating highlights when plain text is edited</a></dd></div>
 <div><dt>Author</dt><dd>@mabdellatif88</dd></div>
 <div><dt>Reviewer</dt><dd>@blms</dd></div>
-<div><dt>Last updated</dt><dd>5 December 2026</dd></div>
+<div><dt>Last updated</dt><dd>19 December 2026</dd></div>
 </dl>
 </header>
 
@@ -204,16 +204,16 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <div class="step now"><span class="when">3–4 Dec</span><b>Offsets that follow edits</b><p>Saving a description or annotation realigns its spans. Annotations get <code>ner_tags</code> too, and <code>marked_content</code> is dropped.</p></div>
 </div>
 
-<h2 id="data">Both models store a list of spans in a nullable JSON field</h2>
+<h2 id="data">Both models store a list of spans as JSON, in a table of their own</h2>
 <pre><code>[{"tag": "PER", "start": 217, "end": 228},
  {"tag": "LOC", "start": 545, "end": 550}]</code></pre>
-<p>Offsets count Unicode code points, as Python does, and <code>end</code> is exclusive. <code>null</code> means NER has not been run; <code>[]</code> means it ran and found nothing.</p>
+<p>Offsets count Unicode code points, as Python does, and <code>end</code> is exclusive. Each model reads its tags as <code>ner_tags</code> from a separate two-column table, keyed on the document or annotation. No row (read as <code>None</code>) means NER has not been run; <code>[]</code> means it ran and found nothing. Setting <code>ner_tags</code> and saving the record writes or deletes the row in the same transaction.</p>
 <div class="scroll wide">
 <table class="stack fields">
 <colgroup><col class="c-f"><col class="c-o"><col></colgroup>
 <thead><tr><th>Field</th><th>Offsets count characters in</th><th>Migration</th></tr></thead>
 <tbody>
-<tr><td><code>Document.ner_tags</code><span class="lab">Stored in column</span><code>corpus_document.ner_tags</code></td><td><code>Document.description_en</code><span class="lab">as saved: <code>save()</code> first normalises non-breaking spaces</span></td><td>corpus <code>0054_document_ner_tags</code>, a squash of 0054–0056</td></tr>
+<tr><td><code>Document.ner_tags</code><span class="lab">Stored in table</span><code>documents_ner</code><span class="lab">with columns</span><code>pgpid</code><br><code>ner_tags</code></td><td><code>Document.description_en</code><span class="lab">as saved: <code>save()</code> first normalises non-breaking spaces</span></td><td>corpus <code>0054_document_ner_tags</code> (a squash of 0054–0056) adds the column; <code>0055_documentner</code> moves it to its own table. An untagged document has no row.</td></tr>
 <tr><td><code>Annotation.ner_tags</code><span class="lab">Stored in table</span><code>annotations_ner</code><span class="lab">with columns</span><code>annotation_id</code><br><code>ner_tags</code></td><td><code>Annotation.content_json</code><span class="lab">the annotation's <code>content</code> serialised as</span><code>json.dumps(content, ensure_ascii=False, sort_keys=True)</code></td><td>annotations <code>0007_annotation_ner_tags</code> (a squash) adds the column; <code>0008_annotationner</code> moves it to its own table. An untagged annotation has no row.</td></tr>
 </tbody>
 </table>
@@ -280,8 +280,8 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <colgroup><col class="c-cmd"><col class="c-in"><col></colgroup>
 <thead><tr><th>Command</th><th>Input</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><a href="commands.html#ingest-description"><code>ingest_engdocdesc_ner_tags</code></a></td><td class="in"><span>CSV with columns</span><code>PGPID</code><br><code>db_ner_spans</code></td><td>Replaces tags per document. Skips blank rows and reports invalid JSON, bad tags, or offsets past the end of the description.</td></tr>
-<tr><td><a href="commands.html#remove-description"><code>remove_engdocdesc_ner_tags</code></a></td><td class="in"><span>Arguments</span>first and last PGPID, inclusive</td><td>Clears <code>Document.ner_tags</code> for the range, inclusive.</td></tr>
+<tr><td><a href="commands.html#ingest-description"><code>ingest_engdocdesc_ner_tags</code></a></td><td class="in"><span>CSV with columns</span><code>PGPID</code><br><code>plain_text</code><br><code>ner_spans</code></td><td>Converts offsets from the NER input text to the current description by character alignment, with the same <code>convert_offsets()</code> as annotations. If any tag can't be found or covers different text, ingests nothing for that document and reports it as failed: NER was run on outdated text. Skips blank rows and reports invalid JSON, bad tags, or offsets past the end of the NER text.</td></tr>
+<tr><td><a href="commands.html#remove-description"><code>remove_engdocdesc_ner_tags</code></a></td><td class="in"><span>Arguments</span>first and last PGPID, inclusive</td><td>Deletes the documents' <code>documents_ner</code> rows for the range, inclusive.</td></tr>
 <tr><td><a href="commands.html#ingest-annotation"><code>ingest_annotation_ner_tags</code></a></td><td class="in"><span>CSV with columns</span><code>annotation_id</code><br><code>json_formated_text</code><br><code>ner_tags</code></td><td>Converts offsets from the NER input text to <code>content_json</code> by character alignment. Tags in JSON strings that have moved, or differ only by a non-breaking space, are placed by matching the string. Checks the tagged JSON parses and its text matches the transcription. Reports each skipped row with annotation id and the PGPID looked up from the database.</td></tr>
 <tr><td><a href="commands.html#remove-annotation"><code>remove_annotation_ner_tags</code></a></td><td class="in"><span>Arguments</span>first and last PGPID, inclusive</td><td>Deletes the annotations' <code>annotations_ner</code> rows and lists each annotation with its PGPID.</td></tr>
 </tbody>
@@ -332,7 +332,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <li>Run each ingest command with <code>--dry-run</code>, read the skipped rows, then run it for real. Each command saves all or nothing.</li>
 <li>Check a sample of documents logged in and logged out, using the PGPID lists in the PR checklist.</li>
 </ol>
-<p><b>Rollback:</b> the remove commands clear tags by PGPID range without touching any text. The migrations only add and remove nullable columns, so they can be reversed, though reversing loses the stored tags. Before migrating, confirm that any <code>marked_content</code> column is empty on that database.</p>
+<p><b>Rollback:</b> the remove commands clear tags by PGPID range without touching any text. The migrations can all be reversed. Corpus <code>0055</code> and annotations <code>0008</code> copy the tags into <code>documents_ner</code> and <code>annotations_ner</code> and back again, so reversing them keeps the tags; reversing the earlier migrations that add the <code>ner_tags</code> columns loses them. Before migrating, confirm that any <code>marked_content</code> column is empty on that database.</p>
 
 <h2 id="risks">Risks are mostly about highlights on the wrong words, never about the text</h2>
 <p>Text is never copied or rewritten, so the worst outcome of any risk below is a missing or misplaced highlight, seen only by logged-in users, who can turn highlighting off.</p>
@@ -341,7 +341,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <thead><tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr></thead>
 <tbody>
 <tr><td><b>Entanglement of NER tags, markup tags and JSON quotes.</b> NER runs on raw annotation JSON, so entity boundaries can cross HTML tags and JSON string quotes: a closing tag after a string's closing quote makes the JSON invalid, and a tag can start inside an HTML attribute.</td><td><span class="tag med">medium</span></td><td><span class="tag low">low</span> highlights missing for the affected annotation</td><td>239 such rows were repaired before ingest by moving or removing tags. The ingest command rejects tags that break the JSON, and the renderer falls back to plain text when the tagged JSON doesn't parse. A lasting fix is for the pipeline to tag only the transcription text, not the JSON around it.</td></tr>
-<tr><td><b>Drift of the tags indices.</b> Spans point at the wrong characters when the text changes without them being realigned. This happens in two ways: descriptions edited between the NER run and ingest (PGPID 4182), and edits that skip <code>save()</code>, such as <code>QuerySet.update()</code>, raw SQL and data migrations.</td><td><span class="tag low">low</span></td><td><span class="tag med">medium</span> descriptions: wrong words highlighted; transcriptions: plain text</td><td>Run NER again on current descriptions before ingest; the ingest command only checks that offsets fit the text, so it can't catch existing drift. Transcriptions fall back to plain text when the text check fails; descriptions have no such check. Storing <code>exact</code> text beside each span would let the renderer refuse stale spans in both.</td></tr>
+<tr><td><b>Drift of the tags indices.</b> Spans point at the wrong characters when the text changes without them being realigned. This happens in two ways: descriptions edited between the NER run and ingest (PGPID 4182), and edits that skip <code>save()</code>, such as <code>QuerySet.update()</code>, raw SQL and data migrations.</td><td><span class="tag low">low</span></td><td><span class="tag med">medium</span> descriptions: wrong words highlighted; transcriptions: plain text</td><td>Both ingest commands align the NER input text with the current text, so edits made before ingest are followed; a record whose tags can't be aligned is refused and reported (descriptions: "failed (outdated text)"). Run NER again on those records. Transcriptions also fall back to plain text when the text check fails at render time; descriptions have no such check. Storing <code>exact</code> text beside each span would let the renderer refuse stale spans in both.</td></tr>
 <tr><td><b>Realignment mistakes</b> after an edit, mainly when the edit repeats a nearby name.</td><td><span class="tag low">low</span></td><td><span class="tag low">low</span> one highlight lost or misplaced</td><td>Simulations lost 6 and misplaced 9 of 18,791 description tags. Tags that can't be placed are dropped rather than guessed.</td></tr>
 <tr><td><b>Model mislabels</b>, such as a place tagged as a person.</td><td><span class="tag med">medium</span></td><td><span class="tag low">low</span> scholars misled if highlights are taken as fact</td><td>Presented as a visual cue to logged-in users only, with an off switch; accuracy is out of scope.</td></tr>
 </tbody>
@@ -359,7 +359,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <h2 id="appendix">Appendix</h2>
 <h3>Files</h3>
 <ul>
-<li><code>geniza/corpus/ner.py</code>: <code>realign_tags()</code></li>
+<li><code>geniza/corpus/ner.py</code>: <code>realign_tags()</code>, used on save; <code>convert_offsets()</code>, used by both ingest commands</li>
 <li><code>geniza/corpus/models.py</code>: <code>ner_tags</code>, <code>merged_ner_tags</code>, <code>marked_description_html</code>, <code>update_ner_tags()</code></li>
 <li><code>geniza/annotations/models.py</code>: <code>ner_tags</code>, <code>content_json</code>, <code>overlay_ner_tags()</code>, <code>marked_content_html()</code>, <code>update_ner_tags()</code></li>
 <li><code>geniza/footnotes/models.py</code>: <code>marked_content_html</code></li>

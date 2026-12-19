@@ -104,7 +104,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <div><dt>Pull request</dt><dd><a href="https://github.com/Princeton-CDH/geniza/pull/2044">#2044</a></dd></div>
 <div><dt>Parent doc</dt><dd><a href="tagging.html#ingest">Tagging potential entities</a></dd></div>
 <div><dt>Author</dt><dd>@mabdellatif88</dd></div>
-<div><dt>Last updated</dt><dd>18 December 2026</dd></div>
+<div><dt>Last updated</dt><dd>19 December 2026</dd></div>
 </dl>
 <nav class="scroll" aria-label="Sections">
 <a href="#overview">Overview</a><a href="#shared">Shared rules</a><a href="#tags">Tag format</a><a href="#ingest-annotation">ingest_annotation_ner_tags</a><a href="#remove-annotation">remove_annotation_ner_tags</a><a href="#ingest-description">ingest_engdocdesc_ner_tags</a><a href="#remove-description">remove_engdocdesc_ner_tags</a><a href="#runbook">Runbook</a>
@@ -119,12 +119,12 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <tbody>
 <tr><td><a href="#ingest-annotation"><code>ingest_annotation_ner_tags</code></a></td><td>CSV: <code>annotation_id</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td><code>annotations_ner</code>, one row per tagged annotation</td></tr>
 <tr><td><a href="#remove-annotation"><code>remove_annotation_ner_tags</code></a></td><td>first and last PGPID</td><td>deletes rows from <code>annotations_ner</code></td></tr>
-<tr><td><a href="#ingest-description"><code>ingest_engdocdesc_ner_tags</code></a></td><td>CSV: <code>PGPID</code>, <code>db_ner_spans</code></td><td><code>corpus_document.ner_tags</code></td></tr>
-<tr><td><a href="#remove-description"><code>remove_engdocdesc_ner_tags</code></a></td><td>first and last PGPID</td><td>sets <code>corpus_document.ner_tags</code> to null</td></tr>
+<tr><td><a href="#ingest-description"><code>ingest_engdocdesc_ner_tags</code></a></td><td>CSV: <code>PGPID</code>, <code>plain_text</code>, <code>ner_spans</code></td><td><code>documents_ner</code>, one row per tagged document</td></tr>
+<tr><td><a href="#remove-description"><code>remove_engdocdesc_ner_tags</code></a></td><td>first and last PGPID</td><td>deletes rows from <code>documents_ner</code></td></tr>
 </tbody>
 </table>
 </div>
-<p class="note">Annotation tags are stored in their own table, <code>annotations_ner</code> (<code>annotation_id</code> as both primary key and foreign key, and <code>ner_tags</code>), added by annotations migration <code>0008_annotationner</code>. Run <code>./manage.py migrate</code> before using the annotation commands, or they fail with <code>relation "annotations_ner" does not exist</code>. Description tags are still a column on the document.</p>
+<p class="note">Tags are stored in two tables of their own, each with just two columns: <code>annotations_ner</code> (<code>annotation_id</code>, <code>ner_tags</code>), added by annotations migration <code>0008_annotationner</code>, and <code>documents_ner</code> (<code>pgpid</code>, <code>ner_tags</code>), added by corpus migration <code>0055_documentner</code>. The first column of each is both the primary key and a foreign key to the annotation or document. A record with no tags has no row. Run <code>./manage.py migrate</code> before using the commands, or they fail with <code>relation "annotations_ner" does not exist</code> or <code>relation "documents_ner" does not exist</code>.</p>
 
 <h2 id="shared">Rules all four commands share</h2>
 <ul>
@@ -191,7 +191,7 @@ Would update 0 annotation(s); 1 unchanged, 0 blank, 1 invalid, 1 not found</code
 <tr><td><code>not found</code></td><td>No annotation with that id.</td></tr>
 <tr><td><code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code></td><td>The tags cell isn't a JSON list of tags in the format above.</td></tr>
 <tr><td><code>offsets do not fit text of length n</code></td><td>A tag lies outside <code>json_formated_text</code>.</td></tr>
-<tr><td><code>tag not found in annotation content</code>, <code>tag text differs in annotation content</code></td><td>A tag can't be matched to the same text in the stored annotation, usually because the transcription was edited after NER ran.</td></tr>
+<tr><td><code>tag not found in annotation content: {…} ('Musa')</code>, <code>tag text differs in annotation content: {…} ('Musa')</code></td><td>A tag can't be matched to the same text in the stored annotation, usually because the transcription was edited after NER ran.</td></tr>
 <tr><td><code>annotation content with tags could not be parsed</code></td><td>The tags cut through JSON syntax, for example across a closing quote.</td></tr>
 <tr><td><code>text does not match annotation content</code></td><td>The highlighted text differs from the current transcription.</td></tr>
 </tbody>
@@ -210,47 +210,63 @@ Would remove tags from annotation dec71102-ed97-4afb-944a-40cb8773719c (PGPID 81
 Would remove tags from 2 annotation(s) in PGPID range 814-814</code></pre>
 
 <h2 id="ingest-description"><code>ingest_engdocdesc_ner_tags</code> loads description tags</h2>
-<pre><code>./manage.py ingest_engdocdesc_ner_tags english_ner_tags.csv --dry-run
-./manage.py ingest_engdocdesc_ner_tags english_ner_tags.csv</code></pre>
+<pre><code>./manage.py ingest_engdocdesc_ner_tags english_all_ner_plain.csv --dry-run
+./manage.py ingest_engdocdesc_ner_tags english_all_ner_plain.csv</code></pre>
 <h3>Input CSV</h3>
+<p>All three columns are required.</p>
 <div class="scroll">
 <table class="stack keep">
 <thead><tr><th>Column</th><th>Contents</th></tr></thead>
 <tbody>
 <tr><td><code>PGPID</code></td><td>The document's id, a whole number. Must appear only once in the file.</td></tr>
-<tr><td><code>db_ner_spans</code></td><td>The tags, in the <a href="#tags">format above</a>, with offsets into the document's current English description (<code>description_en</code>).</td></tr>
+<tr><td><code>plain_text</code></td><td>The exact description text the NER model read. The tag offsets are measured in this text.</td></tr>
+<tr><td><code>ner_spans</code></td><td>The tags, in the <a href="#tags">format above</a>, with offsets into <code>plain_text</code>.</td></tr>
 </tbody>
 </table>
 </div>
-<pre><code>PGPID,db_ner_spans
-444,"[{""tag"": ""LOC"", ""start"": 59, ""end"": 65}, {""tag"": ""PER"", ""start"": 123, ""end"": 130}]"
-445,"[{""tag"": ""PER"", ""start"": 55, ""end"": 62}]"
-446,[]</code></pre>
-<p>Offsets are used as they are, with no conversion, so they must have been computed on the description as it is stored now.</p>
-<p class="note warn">The command checks only that each tag fits inside the description. It can't tell whether a description was edited after NER ran, so tags on an edited description may highlight the wrong words. Run NER again on current descriptions before ingesting.</p>
+<pre><code>PGPID,plain_text,ner_spans
+444,"Fragment of a draft letter in the name of the community of Fustat regarding …","[{""tag"": ""LOC"", ""start"": 59, ""end"": 65}, {""tag"": ""PER"", ""start"": 123, ""end"": 130}]"
+446,"Short note.",[]</code></pre>
+<p>A file without <code>plain_text</code> is refused, as is one that still uses the older column names <code>db_plain_text</code> and <code>db_ner_spans</code>: <code>CSV is missing columns: ner_spans, plain_text</code>.</p>
+<h3>Tags are aligned with the current description, as for annotations</h3>
+<p>Stored offsets point into the document's current English description, <code>description_en</code>. When <code>plain_text</code> is the same as the description, the tags are stored as they are. When it differs, because the description was edited after NER ran or the text differs in spacing and line breaks, the command lines the two texts up character by character with <code>convert_offsets()</code>, the same function the annotation command uses, and moves each tag to the same words in the description. Highlights are then drawn from the moved offsets.</p>
+<p>Each moved tag must still cover the same text, ignoring whitespace. If any tag in a row can't be found in the description, or now covers different text, <strong>no tags are ingested for that document</strong>, and it is reported as failed because NER was run on outdated text. Any tags it already has are left in place.</p>
+<div class="scroll">
+<table class="stack keep">
+<thead><tr><th>PGPID</th><th>What changed after NER ran</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>8228</td><td><code>123</code> added at the start of the description; line breaks in <code>plain_text</code> where the description has spaces</td><td>All 41 tags aligned with the description and stored, on the same words</td></tr>
+<tr><td>726</td><td>Spacing only</td><td>All 8 tags aligned and stored</td></tr>
+<tr><td>519</td><td>A sentence rewritten: "Fatimid" in <code>plain_text</code> is no longer in the description</td><td>Failed: no tags ingested</td></tr>
+</tbody>
+</table>
+</div>
 <h3>Output</h3>
-<pre><code>Skipped PGPID 42323: document not found
-Skipped PGPID 42324: document not found
-Would update 2 document(s); 36173 unchanged, 0 blank, 0 invalid, 128 not found</code></pre>
-<p>Skipped rows are reported as <code>document not found</code>, <code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code>, or <code>offsets do not fit description of length n</code>. The run stops on <code>CSV is missing columns</code>, <code>Invalid PGPID on line n</code>, <code>Duplicate PGPID in CSV</code> or <code>CSV file not found</code>.</p>
+<pre><code>Failed PGPID 519: NER was run on outdated text; tag not found in current description: {'tag': 'MISC', 'start': 187, 'end': 194} ('Fatimid')
+Failed PGPID 1410: NER was run on outdated text; tag text differs in current description: {'tag': 'PER', 'start': 287, 'end': 310} ('Hayya bar Sherira Gaʾon')
+Skipped PGPID 42323: document not found
+Would update 2 document(s); 36020 unchanged, 0 blank, 0 invalid, 153 failed (outdated text), 128 not found
+2 of these had tags aligned with an edited description</code></pre>
+<p>Documents that fail because of outdated text are counted separately from invalid rows. Invalid rows are skipped and reported as <code>document not found</code>, <code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code>, or <code>offsets do not fit text of length n</code> (offsets are checked against <code>plain_text</code>). The run stops on <code>CSV is missing columns</code>, <code>Invalid PGPID on line n</code>, <code>Duplicate PGPID in CSV</code> or <code>CSV file not found</code>.</p>
+<p class="note warn">To bring tags to documents that fail, run NER again on their current descriptions and ingest the new output. The example output above is from <code>english_all_ner_plain.csv</code>: its <code>plain_text</code> was exported before 153 descriptions were last edited.</p>
 
 <h2 id="remove-description"><code>remove_engdocdesc_ner_tags</code> clears description tags by PGPID</h2>
 <pre><code>./manage.py remove_engdocdesc_ner_tags 444 500 --dry-run
 ./manage.py remove_engdocdesc_ner_tags 444 444          # one document</code></pre>
-<p>Sets <code>ner_tags</code> to null for tagged documents in the range and reports the count. Descriptions are not changed.</p>
+<p>Deletes the <code>documents_ner</code> rows for documents in the range and reports the count. Descriptions and their dates are not changed.</p>
 <pre><code>Would remove tags from 42 document(s) in PGPID range 444-500</code></pre>
 
 <h2 id="runbook">Runbook</h2>
 <ol>
-<li>Migrate, so that <code>annotations_ner</code> exists: <code>./manage.py migrate</code>.</li>
-<li>Run each ingest command with <code>--dry-run</code> and read the skipped rows. "not found" usually means the CSV was made from a different database.</li>
+<li>Migrate, so that <code>annotations_ner</code> and <code>documents_ner</code> exist: <code>./manage.py migrate</code>.</li>
+<li>Run each ingest command with <code>--dry-run</code> and read the skipped and failed rows. "not found" usually means the CSV was made from a different database; "outdated text" means the record was edited after NER ran.</li>
 <li>Run it again without <code>--dry-run</code>. Running it a second time is safe: rows already stored are counted as unchanged.</li>
 <li>Check a sample of documents while logged in. Highlights aren't shown to visitors who aren't logged in.</li>
 <li>To undo, run the matching remove command over the same PGPIDs.</li>
 </ol>
 </div>
 <nav class="pager" aria-label="Previous and next"><a href="catchup.html"><span>Previous</span>Playing catchup</a></nav>
-<footer>Written from the code on the <code>marked_footnotes</code> branch at commit <code>d70ffc0</code>. The example output comes from dry runs against the author's local development database.</footer>
+<footer>Written from the code on the <code>marked_footnotes</code> branch as of 19 December 2026. The example output comes from dry runs against the author's local development database.</footer>
 </div>
 </body>
 </html>
