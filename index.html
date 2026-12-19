@@ -98,7 +98,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="site" aria-label="Design docs"><a href="index.html" aria-current="page" class="home">Entity highlighting design docs</a><a href="tagging.html">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html">4. Management commands</a></nav>
+<nav class="site" aria-label="Design docs"><a href="index.html" aria-current="page" class="home">Entity highlighting design docs</a><a href="tagging.html">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html">4. Ingestion and removal of NER-tags</a></nav>
 <div class="wrap">
 <header>
 <h1>Highlighting people and places in Princeton Geniza Project text</h1>
@@ -117,7 +117,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <a class="card" href="reconstruction.html"><span class="num">2</span><b>Reconstructing highlighted text</b><p>How plain text and stored spans become highlighted HTML on each page view, with class and sequence diagrams, pseudo code, worked examples, storage measurements and edge cases.</p></a>
 <a class="card" href="catchup.html"><span class="num">3</span><b>Playing catchup: updating highlights when plain text is edited</b><p>How spans are realigned when a description or transcription is saved, with diagrams, pseudo code, worked examples, accuracy and speed results, and edge cases.</p></a>
 </div>
-<a class="card" href="commands.html"><span class="num">4</span><b>Running the NER management commands</b><p>The four commands that load and clear NER tags: usage with examples, the input CSV formats, what each skip message means, and a runbook.</p></a>
+<a class="card" href="commands.html"><span class="num">4</span><b>Ingestion and removal of NER-tags</b><p>The four commands that load and clear NER tags: usage with examples, the input CSV formats, what each skip message means, and a runbook.</p></a>
 </div>
 <nav class="pager" aria-label="Previous and next"><a href="tagging.html"><span>Next</span>Tagging potential entities</a></nav>
 <footer>Written from PR #2044, its review thread, and the code up to commit <code>aa48988</code>.</footer>

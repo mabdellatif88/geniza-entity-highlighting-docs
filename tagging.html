@@ -96,7 +96,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html" aria-current="page">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html">4. Management commands</a></nav>
+<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html" aria-current="page">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html">4. Ingestion and removal of NER-tags</a></nav>
 <div class="wrap">
 <header>
 <h1>Tagging potential entities in PGP text</h1>
@@ -283,7 +283,7 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 </tbody>
 </table>
 </div>
-<p>Usage, examples, CSV formats and every skip message are in <a href="commands.html">Running the NER management commands</a>.</p>
+<p>Usage, examples, CSV formats and every skip message are in <a href="commands.html">Ingestion and removal of NER-tags</a>.</p>
 <h3>The Arabic pipeline, and what had to be fixed in its output</h3>
 <p>Each annotation's JSON is written to <code>&lt;n&gt;.txt</code> and linked to its id by line <i>n</i> of <code>anno_id.txt</code>. The model writes BIO tags (<code>word {B-PERS}</code>) to <code>&lt;n&gt;_result.txt</code>, and <code>bio_to_xml.py</code> turns them into inline XML. The results are combined into <code>arabic_all.csv</code>, where <code>ner_tags</code> is derived from the tagged text.</p>
 <div class="scroll">

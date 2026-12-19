@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Running the NER management commands</title>
+<title>Ingestion and removal of NER-tags</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -94,10 +94,10 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html" aria-current="page">4. Management commands</a></nav>
+<nav class="site" aria-label="Design docs"><a href="index.html" class="home">Entity highlighting design docs</a><a href="tagging.html">1. Tagging potential entities</a><a href="reconstruction.html">2. Reconstructing highlighted text</a><a href="catchup.html">3. Playing catchup</a><a href="commands.html" aria-current="page">4. Ingestion and removal of NER-tags</a></nav>
 <div class="wrap">
 <header>
-<h1>Running the NER management commands</h1>
+<h1>Ingestion and removal of NER-tags</h1>
 <p class="decision">Four commands load NER output into the database and take it out again: <strong>two ingest commands read a CSV</strong>, and <strong>two remove commands clear tags for a range of PGPIDs</strong>. Each one saves all or nothing, never changes text, and has a <code>--dry-run</code> option that reports what it would do.</p>
 <dl class="meta">
 <div><dt>Status</dt><dd>Reference</dd></div>
