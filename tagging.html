@@ -91,6 +91,9 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 /* ingest commands table: full page width; identifiers kept whole on wider screens */
 .cmds .in span{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
 .cmds .in code{display:inline-block;margin:1px 0}
+.fields .lab{display:block;color:var(--muted);font-size:13px;margin:6px 0 2px}
+.fields td code{display:inline-block;margin:1px 0}
+@media(min-width:601px){.fields .c-f{width:16em}.fields .c-o{width:23em}.fields td:first-child code,.fields td:nth-child(2)>code:first-child{white-space:nowrap;overflow-wrap:normal}}
 @media(min-width:601px){.wide{width:calc(min(1180px,100vw) - 2*max(5vw,16px))}.cmds .c-cmd{width:17em}.cmds .c-in{width:15em}.cmds td:first-child code,.cmds .in code{white-space:nowrap;overflow-wrap:normal}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -205,12 +208,13 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <pre><code>[{"tag": "PER", "start": 217, "end": 228},
  {"tag": "LOC", "start": 545, "end": 550}]</code></pre>
 <p>Offsets count Unicode code points, as Python does, and <code>end</code> is exclusive. <code>null</code> means NER has not been run; <code>[]</code> means it ran and found nothing.</p>
-<div class="scroll">
-<table class="stack">
+<div class="scroll wide">
+<table class="stack fields">
+<colgroup><col class="c-f"><col class="c-o"><col></colgroup>
 <thead><tr><th>Field</th><th>Offsets count characters in</th><th>Migration</th></tr></thead>
 <tbody>
-<tr><td><code>Document.ner_tags</code></td><td><code>description_en</code>, after <code>save()</code> normalises non-breaking spaces</td><td>corpus <code>0054_document_ner_tags</code>, a squash of 0054–0056</td></tr>
-<tr><td><code>Annotation.ner_tags</code>, stored in table <code>annotations_ner</code> (<code>annotation_id</code>, <code>ner_tags</code>)</td><td><code>Annotation.content_json</code>: <code>json.dumps(content, ensure_ascii=False, sort_keys=True)</code></td><td>annotations <code>0007_annotation_ner_tags</code> (a squash) adds the column; <code>0008_annotationner</code> moves it to its own table. An untagged annotation has no row.</td></tr>
+<tr><td><code>Document.ner_tags</code><span class="lab">Stored in column</span><code>corpus_document.ner_tags</code></td><td><code>Document.description_en</code><span class="lab">as saved: <code>save()</code> first normalises non-breaking spaces</span></td><td>corpus <code>0054_document_ner_tags</code>, a squash of 0054–0056</td></tr>
+<tr><td><code>Annotation.ner_tags</code><span class="lab">Stored in table</span><code>annotations_ner</code><span class="lab">with columns</span><code>annotation_id</code><br><code>ner_tags</code></td><td><code>Annotation.content_json</code><span class="lab">the annotation's <code>content</code> serialised as</span><code>json.dumps(content, ensure_ascii=False, sort_keys=True)</code></td><td>annotations <code>0007_annotation_ner_tags</code> (a squash) adds the column; <code>0008_annotationner</code> moves it to its own table. An untagged annotation has no row.</td></tr>
 </tbody>
 </table>
 </div>
