@@ -88,6 +88,10 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 .pager a{display:block;border:1px solid var(--rule);border-radius:4px;padding:12px 14px;text-decoration:none;color:var(--ink)}
 .pager a:hover,.pager a:focus-visible{border-color:var(--accent)}
 .pager span{display:block;font-size:13px;color:var(--muted)}
+/* ingest commands table: full page width; identifiers kept whole on wider screens */
+.cmds .in span{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
+.cmds .in code{display:inline-block;margin:1px 0}
+@media(min-width:601px){.wide{width:calc(min(1180px,100vw) - 2*max(5vw,16px))}.cmds .c-cmd{width:17em}.cmds .c-in{width:15em}.cmds td:first-child code,.cmds .in code{white-space:nowrap;overflow-wrap:normal}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -267,14 +271,15 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <p style="font-size:14px;color:var(--muted)">* All 47 grew because the inserted words landed inside the entity, which is the intended behaviour. The few description losses were where an insertion repeated a nearby name.</p>
 
 <h2 id="ingest">Commands load NER output: atomic, with dry runs and per-row reports</h2>
-<div class="scroll">
-<table class="stack">
+<div class="scroll wide">
+<table class="stack cmds">
+<colgroup><col class="c-cmd"><col class="c-in"><col></colgroup>
 <thead><tr><th>Command</th><th>Input</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>ingest_engdocdesc_ner_tags</code></td><td>CSV: <code>PGPID</code>, <code>db_ner_spans</code></td><td>Replaces tags per document. Skips blank rows and reports invalid JSON, bad tags, or offsets past the end of the description.</td></tr>
-<tr><td><code>remove_engdocdesc_ner_tags</code></td><td>PGPID range</td><td>Clears <code>Document.ner_tags</code> for the range, inclusive.</td></tr>
-<tr><td><code>ingest_annotation_ner_tags</code></td><td>CSV: <code>annotation_id</code>, <code>json_formated_text</code>, <code>ner_tags</code></td><td>Converts offsets from the NER input text to <code>content_json</code> by character alignment. Tags in JSON strings that have moved, or differ only by a non-breaking space, are placed by matching the string. Checks the tagged JSON parses and its text matches the transcription. Reports each skipped row with annotation id and the PGPID looked up from the database.</td></tr>
-<tr><td><code>remove_annotation_ner_tags</code></td><td>PGPID range</td><td>Deletes the annotations' <code>annotations_ner</code> rows and lists each annotation with its PGPID.</td></tr>
+<tr><td><a href="commands.html#ingest-description"><code>ingest_engdocdesc_ner_tags</code></a></td><td class="in"><span>CSV with columns</span><code>PGPID</code><br><code>db_ner_spans</code></td><td>Replaces tags per document. Skips blank rows and reports invalid JSON, bad tags, or offsets past the end of the description.</td></tr>
+<tr><td><a href="commands.html#remove-description"><code>remove_engdocdesc_ner_tags</code></a></td><td class="in"><span>Arguments</span>first and last PGPID, inclusive</td><td>Clears <code>Document.ner_tags</code> for the range, inclusive.</td></tr>
+<tr><td><a href="commands.html#ingest-annotation"><code>ingest_annotation_ner_tags</code></a></td><td class="in"><span>CSV with columns</span><code>annotation_id</code><br><code>json_formated_text</code><br><code>ner_tags</code></td><td>Converts offsets from the NER input text to <code>content_json</code> by character alignment. Tags in JSON strings that have moved, or differ only by a non-breaking space, are placed by matching the string. Checks the tagged JSON parses and its text matches the transcription. Reports each skipped row with annotation id and the PGPID looked up from the database.</td></tr>
+<tr><td><a href="commands.html#remove-annotation"><code>remove_annotation_ner_tags</code></a></td><td class="in"><span>Arguments</span>first and last PGPID, inclusive</td><td>Deletes the annotations' <code>annotations_ner</code> rows and lists each annotation with its PGPID.</td></tr>
 </tbody>
 </table>
 </div>
