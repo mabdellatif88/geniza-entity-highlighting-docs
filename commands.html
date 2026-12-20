@@ -104,10 +104,10 @@ footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);font
 <div><dt>Pull request</dt><dd><a href="https://github.com/Princeton-CDH/geniza/pull/2044">#2044</a></dd></div>
 <div><dt>Parent doc</dt><dd><a href="tagging.html#ingest">Tagging potential entities</a></dd></div>
 <div><dt>Author</dt><dd>@mabdellatif88</dd></div>
-<div><dt>Last updated</dt><dd>19 December 2026</dd></div>
+<div><dt>Last updated</dt><dd>20 December 2026</dd></div>
 </dl>
 <nav class="scroll" aria-label="Sections">
-<a href="#overview">Overview</a><a href="#shared">Shared rules</a><a href="#tags">Tag format</a><a href="#ingest-arabic">ingest_arabic_ner_tags</a><a href="#remove-arabic">remove_arabic_ner_tags</a><a href="#ingest-english">ingest_english_ner_tags</a><a href="#remove-english">remove_english_ner_tags</a><a href="#runbook">Runbook</a>
+<a href="#overview">Overview</a><a href="#shared">Shared rules</a><a href="#tags">Tag format</a><a href="#ingest-arabic">ingest_arabic_ner_tags</a><a href="#remove-arabic">remove_arabic_ner_tags</a><a href="#ingest-english">ingest_english_ner_tags</a><a href="#remove-english">remove_english_ner_tags</a><a href="#testing">Testing material</a><a href="#runbook">Runbook</a>
 </nav>
 </header>
 
@@ -232,7 +232,7 @@ Would remove tags from 2 annotation(s) in PGPID range 814-814</code></pre>
 <p>A file without <code>plain_text</code> is refused, as is one that still uses the older column names <code>db_plain_text</code> and <code>db_ner_spans</code>: <code>CSV is missing columns: ner_spans, plain_text</code>.</p>
 <h3>Tags are aligned with the current description, as for annotations</h3>
 <p>Stored offsets point into the document's current English description, <code>description_en</code>. When <code>plain_text</code> is the same as the description, the tags are stored as they are. When it differs, because the description was edited after NER ran or the text differs in spacing and line breaks, the command lines the two texts up character by character with <code>convert_offsets()</code>, the same function the annotation command uses, and moves each tag to the same words in the description. Highlights are then drawn from the moved offsets.</p>
-<p>Each moved tag must still cover the same text, ignoring whitespace. If any tag in a row can't be found in the description, or now covers different text, <strong>no tags are ingested for that document</strong>, and it is reported as failed because NER was run on outdated text. Any tags it already has are left in place.</p>
+<p>Each moved tag must still cover the same text, ignoring whitespace. If any tag in a row can't be found in the description, or now covers different text, <strong>no tags are ingested for that document</strong>, and it is reported as failed because the NER text doesn't match the current description. Either text may be the newer one: the description may have been edited after NER ran, or NER may have read text from a more up-to-date database. Any tags the document already has are left in place.</p>
 <div class="scroll">
 <table class="stack keep">
 <thead><tr><th>PGPID</th><th>What changed after NER ran</th><th>Result</th></tr></thead>
@@ -244,13 +244,13 @@ Would remove tags from 2 annotation(s) in PGPID range 814-814</code></pre>
 </table>
 </div>
 <h3>Output</h3>
-<pre><code>Failed PGPID 519: NER was run on outdated text; tag not found in current description: {'tag': 'MISC', 'start': 187, 'end': 194} ('Fatimid')
-Failed PGPID 1410: NER was run on outdated text; tag text differs in current description: {'tag': 'PER', 'start': 287, 'end': 310} ('Hayya bar Sherira Gaʾon')
+<pre><code>Failed PGPID 519: NER text doesn't match the current description; tag not found in current description: {'tag': 'MISC', 'start': 187, 'end': 194} ('Fatimid')
+Failed PGPID 1410: NER text doesn't match the current description; tag text differs in current description: {'tag': 'PER', 'start': 287, 'end': 310} ('Hayya bar Sherira Gaʾon')
 Skipped PGPID 42323: document not found
-Would update 2 document(s); 36020 unchanged, 0 blank, 0 invalid, 153 failed (outdated text), 128 not found
+Would update 2 document(s); 36020 unchanged, 0 blank, 0 invalid, 153 failed (text mismatch), 128 not found
 2 of these had tags aligned with an edited description</code></pre>
-<p>Documents that fail because of outdated text are counted separately from invalid rows. Invalid rows are skipped and reported as <code>document not found</code>, <code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code>, or <code>offsets do not fit text of length n</code> (offsets are checked against <code>plain_text</code>). The run stops on <code>CSV is missing columns</code>, <code>Invalid PGPID on line n</code>, <code>Duplicate PGPID in CSV</code> or <code>CSV file not found</code>.</p>
-<p class="note warn">To bring tags to documents that fail, run NER again on their current descriptions and ingest the new output. The example output above is from <code>english_all_ner_plain.csv</code>: its <code>plain_text</code> was exported before 153 descriptions were last edited.</p>
+<p>Documents that fail because of a text mismatch are counted separately from invalid rows. Invalid rows are skipped and reported as <code>document not found</code>, <code>invalid JSON (…)</code>, <code>tags must be a list</code>, <code>invalid tag {…}</code>, or <code>offsets do not fit text of length n</code> (offsets are checked against <code>plain_text</code>). The run stops on <code>CSV is missing columns</code>, <code>Invalid PGPID on line n</code>, <code>Duplicate PGPID in CSV</code> or <code>CSV file not found</code>.</p>
+<p class="note warn">To bring tags to documents that fail, run NER again on their current descriptions and ingest the new output. The example output above is from <code>english_all_ner_plain.csv</code> against a local database: for 153 documents its <code>plain_text</code> differs from the local description, in most cases because NER read revised descriptions (corrected transliterations, longer texts) that the local copy doesn't have. Against the database the text was exported from, most of them align.</p>
 
 <h2 id="remove-english"><code>remove_english_ner_tags</code> clears description tags by PGPID</h2>
 <pre><code>./manage.py remove_english_ner_tags 444 500 --dry-run
@@ -258,17 +258,81 @@ Would update 2 document(s); 36020 unchanged, 0 blank, 0 invalid, 153 failed (out
 <p>Deletes the <code>documents_ner</code> rows for documents in the range and reports the count. Descriptions and their dates are not changed.</p>
 <pre><code>Would remove tags from 42 document(s) in PGPID range 444-500</code></pre>
 
+<h2 id="testing">Testing material</h2>
+<p>The files for testing the four commands are in the Google Drive folder <a href="https://drive.google.com/drive/folders/1q7xE6QyuVO7zwpZLmoT45sWVcC3t3jEX?usp=share_link">NER-PGP testing</a>. Access is restricted: ask the folder's owner to invite you.</p>
+<table class="keep">
+<thead><tr><th>File</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><code>geniza_mohamed_nov.sql</code></td><td>A plain-SQL <code>pg_dump</code> (PostgreSQL 16) of a development database from 24 November 2026, 376 MB: 36,965 documents and 27,912 annotations. Load it into an empty database to test against.</td></tr>
+<tr><td><code>arabic_ner_tags.csv</code></td><td>Input for <a href="#ingest-arabic"><code>ingest_arabic_ner_tags</code></a>: 1,490 annotations, with columns <code>annotation_id</code>, <code>PGPID</code>, <code>json_formated_text</code>, <code>ner_tags</code>. The command ignores <code>PGPID</code>; it is there for people reading the file.</td></tr>
+<tr><td><code>english_ner_tags.csv</code></td><td>Input for <a href="#ingest-english"><code>ingest_english_ner_tags</code></a>: 36,303 documents, with columns <code>PGPID</code>, <code>plain_text</code>, <code>ner_spans</code>.</td></tr>
+</tbody>
+</table>
+<p class="note warn">The dump is a full copy of the database, including user accounts with email addresses and password hashes, login sessions and the admin log. Load it only on your own machine, don't share it further, and delete the database when you have finished testing.</p>
+
+<h3>Load the dump</h3>
+<pre><code>createdb geniza_ner_test
+psql -d geniza_ner_test -f geniza_mohamed_nov.sql</code></pre>
+<p>Point the site's database settings at <code>geniza_ner_test</code> for the steps that follow.</p>
+
+<h3>Prepare it for migrating</h3>
+<p>The dump was made while an earlier version of the NER migrations was half applied: it has <code>corpus 0054_document_marked_description</code> and <code>annotations 0007_annotation_marked_content</code>, which the squashed migrations on this branch replace. Run as it is, <code>./manage.py migrate</code> stops with <code>Conflicting migrations detected; multiple leaf nodes in the migration graph</code>. Remove the two half-applied migrations first. Their columns hold copies of the text from the earlier approach and are not used any more; the later migrations they belonged to would have dropped them.</p>
+<pre><code>psql -d geniza_ner_test -v ON_ERROR_STOP=1 &lt;&lt;'SQL'
+BEGIN;
+ALTER TABLE corpus_document DROP COLUMN marked_description;
+ALTER TABLE annotations_annotation DROP COLUMN marked_content;
+DELETE FROM django_migrations
+ WHERE (app = 'corpus' AND name = '0054_document_marked_description')
+    OR (app = 'annotations' AND name = '0007_annotation_marked_content');
+COMMIT;
+SQL
+./manage.py migrate</code></pre>
+<pre><code>Applying annotations.0007_annotation_ner_tags... OK
+Applying annotations.0008_annotationner... OK
+Applying corpus.0054_document_ner_tags... OK
+Applying corpus.0055_documentner... OK</code></pre>
+<p>Do this only on a test copy. A database that has never had the earlier migrations needs nothing but <code>./manage.py migrate</code>.</p>
+
+<h3>Run the commands and compare</h3>
+<p>Run each command in turn. The output shown is from the dump, so a test run should show the same numbers. Lines starting with <code>$</code> are the commands.</p>
+<pre><code>$ ./manage.py ingest_arabic_ner_tags arabic_ner_tags.csv --dry-run
+Would update 1490 annotation(s); 0 unchanged, 0 blank, 0 invalid, 0 not found
+
+$ ./manage.py ingest_arabic_ner_tags arabic_ner_tags.csv
+Updated 1490 annotation(s); 0 unchanged, 0 blank, 0 invalid, 0 not found
+
+$ ./manage.py ingest_arabic_ner_tags arabic_ner_tags.csv      # again: nothing changes
+Updated 0 annotation(s); 1490 unchanged, 0 blank, 0 invalid, 0 not found</code></pre>
+<pre><code>$ ./manage.py ingest_english_ner_tags english_ner_tags.csv --dry-run
+Failed PGPID 519: NER text doesn't match the current description; …
+…                                    # 153 Failed lines in all
+Skipped PGPID 42323: document not found
+…                                    # 128 Skipped lines in all
+Would update 36022 document(s); 0 unchanged, 0 blank, 0 invalid, 153 failed (text mismatch), 128 not found
+
+$ ./manage.py ingest_english_ner_tags english_ner_tags.csv
+Updated 36022 document(s); 0 unchanged, 0 blank, 0 invalid, 153 failed (text mismatch), 128 not found</code></pre>
+<pre><code>$ ./manage.py remove_arabic_ner_tags 814 814 --dry-run
+Would remove tags from annotation d8ed5124-fde1-42bc-b11a-cf7eeedfcc8f (PGPID 814)
+Would remove tags from annotation dec71102-ed97-4afb-944a-40cb8773719c (PGPID 814)
+Would remove tags from 2 annotation(s) in PGPID range 814-814
+
+$ ./manage.py remove_english_ner_tags 444 500 --dry-run
+Would remove tags from 42 document(s) in PGPID range 444-500</code></pre>
+<p>The 153 English failures are expected with this dump: for those documents the NER text differs from the dump's descriptions (see <a href="#ingest-english">above</a>). The 128 not found are PGPIDs in the CSV that the dump doesn't have.</p>
+<p>After ingesting, log in and open a tagged document, for example PGPID 8228 for its description or PGPID 814 for its transcription, to see the highlights.</p>
+
 <h2 id="runbook">Runbook</h2>
 <ol>
 <li>Migrate, so that <code>annotations_ner</code> and <code>documents_ner</code> exist: <code>./manage.py migrate</code>.</li>
-<li>Run each ingest command with <code>--dry-run</code> and read the skipped and failed rows. "not found" usually means the CSV was made from a different database; "outdated text" means the record was edited after NER ran.</li>
+<li>Run each ingest command with <code>--dry-run</code> and read the skipped and failed rows. "not found" usually means the CSV was made from a different database; "text mismatch" means the record's text differs from the text NER read.</li>
 <li>Run it again without <code>--dry-run</code>. Running it a second time is safe: rows already stored are counted as unchanged.</li>
 <li>Check a sample of documents while logged in. Highlights aren't shown to visitors who aren't logged in.</li>
 <li>To undo, run the matching remove command over the same PGPIDs.</li>
 </ol>
 </div>
 <nav class="pager" aria-label="Previous and next"><a href="catchup.html"><span>Previous</span>Playing catchup</a></nav>
-<footer>Written from the code on the <code>marked_footnotes</code> branch as of 19 December 2026. The example output comes from dry runs against the author's local development database.</footer>
+<footer>Written from the code on the <code>marked_footnotes</code> branch as of 20 December 2026. The example output comes from dry runs against the author's local development database.</footer>
 </div>
 </body>
 </html>
